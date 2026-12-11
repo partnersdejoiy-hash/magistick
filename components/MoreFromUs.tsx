@@ -93,7 +93,8 @@ export default function MoreFromUs({ geo }: { geo: GeoView }) {
             <ul className="divide-y divide-line text-[13.5px]">
               {[
                 { href: "/help", icon: IconTicket, title: "Raise a ticket", sub: "HR, payroll, WFM, transport, facilities", ext: false },
-                { href: IT_HELPDESK_URL, icon: IconExternal, title: "IT ticket", sub: "Laptop, network, access, passwords", ext: true },
+                { href: IT_HELPDESK_URL, icon: IconExternal, title: "serve-me-now", sub: "IT, Admin, HR and Finance requests", ext: true },
+                { href: "/guides/which-desk", icon: IconBook, title: "Where do I raise it?", sub: "serve-me-now or OrbitDesk, explained", ext: false },
                 { href: "/team", icon: IconPeople, title: can("view_team") ? "My team" : "Our team", sub: "Who's who across DEJOIY", ext: false },
                 { href: "/new-hire", icon: IconBook, title: "New hire guide", sub: "Every tool explained", ext: false },
               ].map(({ href, icon: Icon, title, sub, ext }) => (

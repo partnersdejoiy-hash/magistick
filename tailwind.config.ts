@@ -11,47 +11,42 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Glowstick palette: charcoal chrome, light-gray ground, signature yellow glow.
-        nil: { DEFAULT: "#262626", 2: "#333333", 3: "#404040", 4: "#525252" }, // charcoal shell
-        ground: "#F5F6F7", // light gray page ground
+        // dejoiy.com: warm paper, near-black ink, lime spotlight, candy accents, black pill actions.
+        nil: { DEFAULT: "#111111", 2: "#1C1C1C", 3: "#2A2A2A", 4: "#3A3A3A" },
+        ground: "#F3F2EE",
         panel: "#FFFFFF",
-        paper: "#F5F6F7",
-        parchment: "#EBECED", // wells, table heads
-        ink: "#262626",
-        inksoft: "#333333",
-        line: "#E1E2E4",
-        ember: { DEFAULT: "#C2185B", deep: "#AD1457", tint: "#FCE4EC", ink: "#880E4F" }, // DEJOIY magenta: primary action
-        gold: { DEFAULT: "#EC407A", deep: "#D81B60", tint: "#FCE4EC", ink: "#880E4F" }, // DEJOIY magenta glow + small marks (token name kept)
-        magenta: { DEFAULT: "#E91E63", deep: "#C2185B", tint: "#FCE3EE" }, // active nav
-        ok: { DEFAULT: "#2F6B3B", tint: "#E3F0E5" },
+        paper: "#F3F2EE",
+        parchment: "#E9E8E2",
+        ink: "#111111",
+        inksoft: "#3D3D3A",
+        line: "#E2E0D8",
+        ember: { DEFAULT: "#111111", deep: "#000000", tint: "#ECEBE5", ink: "#111111" }, // black pills: primary action
+        gold: { DEFAULT: "#D9FF3A", deep: "#C2EB1E", tint: "#F3FFC4", ink: "#3F4D00" }, // lime spotlight
+        magenta: { DEFAULT: "#FF7FC8", deep: "#E0479F", tint: "#FFE4F3" },
+        sky: "#A5D8FF",
+        tang: "#FF7A1A",
+        mint: "#7BE8B0",
+        sun: "#FFD43B",
+        ok: { DEFAULT: "#1F7A45", tint: "#E1F5E8" },
         warn: { DEFAULT: "#8A5A12", tint: "#FFF4CC" },
-        bad: { DEFAULT: "#B3261E", tint: "#F8E3E1" },
-        brandblue: "#1A73E8", // links / article titles
-        // Neutral greys to match the charcoal shell.
-        stone: {
-          50: "#FAFAFA",
-          100: "#F4F4F5",
-          200: "#E4E4E7",
-          300: "#D4D4D8",
-          400: "#71717A",
-          500: "#5C5C66",
-          600: "#46464F",
-          700: "#36363D",
-          800: "#26262B",
-          900: "#18181B",
-        },
+        bad: { DEFAULT: "#C8283F", tint: "#FFE9EC" },
+        brandblue: "#2B5BD7",
+        stone: { 50: "#FAFAF7", 100: "#F1F0EB", 200: "#E2E0D8", 300: "#CFCDC4", 400: "#8C8A82", 500: "#6B6963", 600: "#55534E", 700: "#3D3D3A", 800: "#262624", 900: "#111111" },
       },
       fontFamily: {
-        display: ["var(--font-display)", "Georgia", "serif"],
+        display: ["var(--font-display)", "var(--font-sans)", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(38, 38, 38, 0.06), 0 2px 8px -2px rgba(38, 38, 38, 0.06)",
-        lift: "0 12px 32px -12px rgba(38, 38, 38, 0.28)",
+        card: "0 1px 2px rgba(17, 17, 17, 0.06), 0 2px 8px -2px rgba(17, 17, 17, 0.06)",
+        lift: "0 12px 32px -12px rgba(17, 17, 17, 0.28)",
       },
       borderRadius: {
-        "3xl": "1rem",
-        "2xl": "0.75rem",
+        md: "0.75rem",
+        lg: "1rem",
+        xl: "1.25rem",
+        "2xl": "1.5rem",
+        "3xl": "2rem",
       },
     },
   },

@@ -121,4 +121,5 @@ export const ARTICLES: Article[] = [
  * magistick keeps Glowstick's pattern: a "Submit IT Ticket" button that opens
  * the external tool in a new tab. "#" until the tool exists.
  */
-export const IT_HELPDESK_URL = "#";
+// serve-me-now (one-click sign-in through magistick)
+export const IT_HELPDESK_URL = "/api/sso/orbitdesk?to=serve-me-now";

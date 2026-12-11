@@ -1,15 +1,15 @@
 import { sql } from "./db";
 import type { Me } from "./auth";
-import { CATEGORY_BY_ID, REPLY_PREFIX } from "./helpdesk";
+import { CATEGORY_BY_ID } from "./helpdesk";
 import { orbitdeskConfigured, proxyToOrbitDesk } from "./orbitdesk";
 
 /**
  * Get Help ↔ OrbitDesk, server side only.
  *
- * magistick talks to OrbitDesk as one integration account and owns the
- * "who raised what" mapping (helpdesk_tickets), so an employee can only ever
- * read or reply to tickets they raised here. Internal notes never leave this
- * file: only comments with isInternal === false are returned.
+ * magistick calls OrbitDesk as the signed-in employee (service key + act-as),
+ * so tickets and replies are theirs in OrbitDesk and serve-me-now too.
+ * helpdesk_tickets still limits Get Help to tickets raised here. Internal
+ * notes never leave this file: only comments with isInternal === false.
  */
 
 export class HelpdeskError extends Error {
@@ -34,6 +34,7 @@ type OrbitTicket = {
   slaBreached: boolean;
   createdAt: string;
   updatedAt: string;
+  createdById?: number;
   category?: string | null;
   subcategory?: string | null;
   comments?: OrbitComment[];
@@ -41,9 +42,9 @@ type OrbitTicket = {
 };
 type OrbitComment = { id: number; content: string; isInternal: boolean; authorId: number; authorName?: string; createdAt: string };
 
-async function orbit<T>(path: string, init: { method?: string; body?: unknown; query?: string } = {}): Promise<T> {
-  if (!orbitdeskConfigured()) throw new HelpdeskError("OrbitDesk is not connected yet.", 503);
+async function orbit<T>(me: Me, path: string, init: { method?: string; body?: unknown; query?: string } = {}): Promise<T> {
   const r = await proxyToOrbitDesk(path, {
+    actAs: me.email,
     method: init.method,
     query: init.query,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -61,45 +62,12 @@ async function orbit<T>(path: string, init: { method?: string; body?: unknown; q
   return data as T;
 }
 
-/** The integration account's own OrbitDesk user id (to tell its posts apart). */
-let selfId: number | null = null;
-async function integrationUserId(): Promise<number | null> {
-  if (selfId !== null) return selfId;
-  try {
-    const me = await orbit<{ id?: number; user?: { id?: number } }>("auth/me");
-    selfId = Number(me?.user?.id ?? me?.id) || null;
-  } catch {
-    selfId = null;
-  }
-  return selfId;
-}
-
-/** Find the employee's OrbitDesk account by email (via name search; the API has no email filter). */
-const orbitUserCache = new Map<string, number | null>();
-async function orbitUserIdFor(me: Me): Promise<number | null> {
-  const key = me.email.toLowerCase();
-  if (orbitUserCache.has(key)) return orbitUserCache.get(key)!;
-  let id: number | null = null;
-  try {
-    const rows = await orbit<{ id: number; email?: string; role?: string; isActive?: boolean }[] | { users?: { id: number; email?: string }[] }>(
-      "directory",
-      { query: `?name=${encodeURIComponent(me.name)}` },
-    );
-    const list = Array.isArray(rows) ? rows : (rows?.users ?? []);
-    id = list.find((u) => (u.email ?? "").toLowerCase() === key)?.id ?? null;
-  } catch {
-    id = null;
-  }
-  orbitUserCache.set(key, id);
-  return id;
-}
-
 /** OrbitDesk department id for a category: first name match, else none (OrbitDesk classifies). */
 let deptCache: { at: number; list: { id: number; name: string }[] } | null = null;
-async function departmentFor(names: string[]): Promise<number | undefined> {
+async function departmentFor(me: Me, names: string[]): Promise<number | undefined> {
   if (!deptCache || Date.now() - deptCache.at > 10 * 60_000) {
     try {
-      const d = await orbit<{ id: number; name: string }[] | { departments?: { id: number; name: string }[] }>("departments");
+      const d = await orbit<{ id: number; name: string }[] | { departments?: { id: number; name: string }[] }>(me, "departments");
       deptCache = { at: Date.now(), list: Array.isArray(d) ? d : (d?.departments ?? []) };
     } catch {
       deptCache = { at: Date.now(), list: [] };
@@ -125,7 +93,11 @@ export type MyTicket = {
   slaDeadline: string | null;
   createdAt: string;
   updatedAt: string;
+  rating: number | null;
 };
+
+/** After ServiceDesk resolves a ticket the employee can still reply for this long. */
+export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const rowToTicket = (r: Record<string, unknown>): MyTicket => ({
   id: Number(r.orbit_id),
@@ -140,6 +112,7 @@ const rowToTicket = (r: Record<string, unknown>): MyTicket => ({
   slaDeadline: (r.sla_deadline as string | null) ?? null,
   createdAt: new Date(String(r.created_at)).toISOString(),
   updatedAt: new Date(String(r.updated_at)).toISOString(),
+  rating: r.rating == null ? null : Number(r.rating),
 });
 
 async function cache(t: OrbitTicket) {
@@ -158,7 +131,7 @@ export async function listMyTickets(me: Me): Promise<MyTicket[]> {
     const stale = rows
       .filter((r) => !["closed"].includes(String(r.status)) && Date.now() - new Date(String(r.synced_at)).getTime() > 120_000)
       .slice(0, 10);
-    const fresh = await Promise.allSettled(stale.map((r) => orbit<OrbitTicket>(`tickets/${Number(r.orbit_id)}`)));
+    const fresh = await Promise.allSettled(stale.map((r) => orbit<OrbitTicket>(me, `tickets/${Number(r.orbit_id)}`)));
     for (const f of fresh) if (f.status === "fulfilled" && f.value?.id) await cache(f.value);
     if (stale.length) {
       const again = (await sql()`
@@ -169,7 +142,7 @@ export async function listMyTickets(me: Me): Promise<MyTicket[]> {
   return rows.map(rowToTicket);
 }
 
-export type NewTicket = { categoryId: string; subcategory: string; subject: string; description: string; priority?: string };
+export type NewTicket = { categoryId: string; subcategory: string; subject: string; description: string; priority?: string; details?: Record<string, unknown> };
 
 export async function createTicket(me: Me, input: NewTicket): Promise<MyTicket> {
   const cat = CATEGORY_BY_ID[input.categoryId];
@@ -180,24 +153,27 @@ export async function createTicket(me: Me, input: NewTicket): Promise<MyTicket> 
   if (subject.length < 4 || subject.length > 200) throw new HelpdeskError("Subject should be 4–200 characters.", 400);
   if (description.length < 10 || description.length > 8000) throw new HelpdeskError("Describe the issue in 10–8000 characters.", 400);
   const priority = ["low", "medium", "high", "urgent"].includes(input.priority ?? "") ? input.priority! : (sub.priority ?? "medium");
+  // topic-specific choices (e.g. the purpose of an employment confirmation): only the listed options are accepted
+  const picked = (sub.fields ?? []).map((f) => {
+    const v = String(input.details?.[f.id] ?? "");
+    if (!f.options.includes(v)) throw new HelpdeskError(`Choose: ${f.label}.`, 400);
+    return `${f.label}: ${v}`;
+  });
 
-  const [raisedForUserId, departmentId] = await Promise.all([orbitUserIdFor(me), departmentFor(cat.orbitDepartments)]);
+  const departmentId = await departmentFor(me, cat.orbitDepartments);
   const header = [`Raised by: ${me.name} <${me.email}>`, me.title && `Title: ${me.title}`, `Department: ${me.department}`, `Via: magistick Get Help`]
     .filter(Boolean)
     .join("\n");
 
-  const t = await orbit<OrbitTicket>("tickets", {
+  const t = await orbit<OrbitTicket>(me, "tickets", {
     method: "POST",
     body: {
       subject,
-      description: `${description}\n\n---\n${header}`,
+      description: `${picked.length ? `${picked.join("\n")}\n\n` : ""}${description}\n\n---\n${header}`,
       priority,
       category: cat.name,
       subcategory: sub.name,
       ...(departmentId ? { departmentId } : {}),
-      ...(raisedForUserId ? { raisedForUserId } : {}),
-      raisedForName: me.name,
-      raisedForEmail: me.email,
       tags: ["magistick"],
     },
   });
@@ -223,6 +199,11 @@ export type Message = { id: number; from: "you" | "support"; author: string; bod
 export type TicketView = MyTicket & {
   description: string;
   slaBreached: boolean;
+  resolvedAt: string | null;
+  /** until when the employee may reply after resolution (null while the ticket is not resolved) */
+  replyUntil: string | null;
+  canReply: boolean;
+  ratingComment: string;
   messages: Message[];
   timeline: { label: string; at: string }[];
 };
@@ -234,43 +215,67 @@ const HISTORY_LABEL: Record<string, (h: { oldValue: string | null; newValue: str
   priority_changed: (h) => `Priority: ${h.newValue}`,
 };
 
+/** When the ticket last moved to resolved, if it is resolved now. */
+function resolvedAtOf(t: OrbitTicket): string | null {
+  if (t.status !== "resolved") return null;
+  const h = (t.history ?? []).filter((x) => x.action === "status_changed" && x.newValue === "resolved").map((x) => x.createdAt).sort();
+  return h.at(-1) ?? t.updatedAt;
+}
+const replyOpen = (t: OrbitTicket) => {
+  if (t.status === "closed") return false;
+  const at = resolvedAtOf(t);
+  return !at || Date.now() - new Date(at).getTime() < REPLY_WINDOW_MS;
+};
+
 /** One ticket the employee owns, with public replies only, freshly read from OrbitDesk. */
 export async function getMyTicket(me: Me, id: number): Promise<TicketView> {
   const row = await ownedRow(me, id);
-  const [t, botId] = await Promise.all([orbit<OrbitTicket>(`tickets/${id}`), integrationUserId()]);
+  const t = await orbit<OrbitTicket>(me, `tickets/${id}`);
   await cache(t);
-  const comments = (t.comments ?? (await orbit<OrbitComment[]>(`tickets/${id}/comments`))).filter((c) => c.isInternal === false);
-  const mine = `${REPLY_PREFIX}${me.name}:\n\n`;
+  const comments = (t.comments ?? (await orbit<OrbitComment[]>(me, `tickets/${id}/comments`))).filter((c) => c.isInternal === false);
+  // the employee raised it as themselves, so their comments share the creator's id
   const messages: Message[] = comments.map((c) => {
-    const byPortal = botId !== null ? c.authorId === botId : c.content.startsWith(REPLY_PREFIX);
-    const yours = byPortal && c.content.startsWith(mine);
-    return {
-      id: c.id,
-      from: yours ? "you" : "support",
-      author: yours ? me.name : c.authorName || "Support team",
-      body: yours ? c.content.slice(mine.length) : c.content,
-      at: c.createdAt,
-    };
+    const yours = c.authorId === t.createdById;
+    return { id: c.id, from: yours ? "you" : "support", author: yours ? me.name : c.authorName || "Support team", body: c.content, at: c.createdAt };
   });
   const timeline = (t.history ?? [])
     .map((h) => ({ label: HISTORY_LABEL[h.action]?.(h) ?? null, at: h.createdAt }))
     .filter((h): h is { label: string; at: string } => !!h.label);
   const base = rowToTicket({ ...row, status: t.status, priority: t.priority, assignee: t.assigneeName ?? "", department: t.departmentName ?? "", sla_deadline: t.slaDeadline, updated_at: t.updatedAt });
+  const resolvedAt = resolvedAtOf(t);
   return {
     ...base,
     description: t.description.split("\n\n---\nRaised by:")[0],
     slaBreached: !!t.slaBreached,
+    resolvedAt,
+    replyUntil: resolvedAt ? new Date(new Date(resolvedAt).getTime() + REPLY_WINDOW_MS).toISOString() : null,
+    canReply: replyOpen(t),
+    ratingComment: String(row.rating_comment ?? ""),
     messages,
     timeline,
   };
 }
 
-/** Post the employee's public reply (sent by the integration account, marked with their name). */
+/** Post the employee's public reply, as the employee. */
 export async function replyToMyTicket(me: Me, id: number, text: string): Promise<void> {
   const body = text.trim();
   if (body.length < 1 || body.length > 6000) throw new HelpdeskError("Write a reply of up to 6000 characters.", 400);
   const row = await ownedRow(me, id);
   if (String(row.status) === "closed") throw new HelpdeskError("This ticket is closed. Raise a new one if you still need help.", 409);
-  await orbit(`tickets/${id}/comments`, { method: "POST", body: { content: `${REPLY_PREFIX}${me.name}:\n\n${body}`, isInternal: false } });
+  const t = await orbit<OrbitTicket>(me, `tickets/${id}`);
+  if (!replyOpen(t)) throw new HelpdeskError("The 24-hour reply window for this ticket has ended. Raise a new ticket if you still need help.", 409);
+  await orbit(me, `tickets/${id}/comments`, { method: "POST", body: { content: body, isInternal: false } });
   await sql()`UPDATE helpdesk_tickets SET synced_at = now() - interval '1 hour' WHERE orbit_id = ${id}`;
+}
+
+/** The employee's 1–5 star rating of a resolved ticket, once. */
+export async function rateMyTicket(me: Me, id: number, stars: number, comment: string): Promise<void> {
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new HelpdeskError("Pick 1 to 5 stars.", 400);
+  const note = comment.trim().slice(0, 1000);
+  const row = await ownedRow(me, id);
+  if (row.rating != null) throw new HelpdeskError("You have already rated this ticket. Thank you.", 409);
+  if (!["resolved", "closed"].includes(String(row.status))) throw new HelpdeskError("You can rate a ticket once it is resolved.", 409);
+  // ServiceDesk keeps the rating on the ticket so agents see it; magistick keeps a copy for Get Help
+  await orbit(me, `tickets/${id}/rating`, { method: "POST", body: { stars, comment: note } });
+  await sql()`UPDATE helpdesk_tickets SET rating = ${stars}, rating_comment = ${note}, rated_at = now() WHERE orbit_id = ${id} AND user_id = ${me.id} AND rating IS NULL`;
 }

@@ -21,6 +21,8 @@ export type AdminUser = {
 };
 
 type Draft = {
+  /** set when editing an existing person */
+  id?: string;
   name: string;
   email: string;
   password: string;
@@ -52,6 +54,26 @@ function PersonForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const [titles, setTitles] = useState<{ department: string; title: string; level: LevelId; active: boolean }[]>([]);
+  useEffect(() => {
+    api<{ designations: typeof titles }>("/api/admin/org").then((r) => setTitles(r.designations.filter((t) => t.active)), () => {});
+  }, []);
+
+  const [tempBusy, setTempBusy] = useState(false);
+  const [tempMsg, setTempMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const sendTemp = async () => {
+    if (!window.confirm(`Email ${d.name} a temporary password? Their current password stops working and they are signed out.`)) return;
+    setTempBusy(true);
+    setTempMsg(null);
+    try {
+      const r = await api<{ sentTo: string }>(`/api/admin/users/${d.id}/temp-password`, { method: "POST" });
+      setTempMsg({ ok: true, text: `Sent to ${r.sentTo}.` });
+    } catch (err) {
+      setTempMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't send it." });
+    } finally {
+      setTempBusy(false);
+    }
+  };
 
   if (!user) return null;
   const superAdmin = user.level === "super_admin";
@@ -82,17 +104,18 @@ function PersonForm({
         <Field label="Work email">
           <input className={inputCls} type="email" required disabled={!creating} value={d.email} onChange={(e) => set("email", e.target.value)} />
         </Field>
-        <Field label={creating ? "Temporary password" : "Reset password"} hint={creating ? "At least 8 characters. Share it privately." : "Leave blank to keep the current one."}>
-          <input
-            className={inputCls}
-            type="password"
-            autoComplete="new-password"
-            required={creating}
-            minLength={creating ? 8 : undefined}
-            value={d.password}
-            onChange={(e) => set("password", e.target.value)}
-          />
-        </Field>
+        {creating ? (
+          <Field label="Temporary password" hint="At least 8 characters. Share it privately.">
+            <input className={inputCls} type="password" autoComplete="new-password" required minLength={8} value={d.password} onChange={(e) => set("password", e.target.value)} />
+          </Field>
+        ) : (
+          <Field label="Password" hint="Emails them a temporary password and signs them out. They choose their own at next sign-in.">
+            <button type="button" disabled={tempBusy || d.status !== "active"} onClick={sendTemp} className="h-10 rounded-md border border-line bg-white px-3 text-[13.5px] font-semibold text-ink hover:bg-black/5 disabled:opacity-50">
+              {tempBusy ? "Sending…" : "Email a temporary password"}
+            </button>
+            {tempMsg && <span role="status" className={`mt-1.5 block text-[12.5px] font-semibold ${tempMsg.ok ? "text-ok" : "text-bad"}`}>{tempMsg.text}</span>}
+          </Field>
+        )}
         <Field label="Level">
           <select className={inputCls} value={d.level} onChange={(e) => set("level", e.target.value as LevelId)}>
             {levels.map((l) => (
@@ -111,8 +134,25 @@ function PersonForm({
             ))}
           </select>
         </Field>
-        <Field label="Job title">
-          <input className={inputCls} placeholder="e.g. Customer Support Associate" value={d.title} onChange={(e) => set("title", e.target.value)} />
+        <Field label="Designation" hint="Picking one sets its usual level. Change the level above if needed.">
+          {(() => {
+            const options = titles.filter((t) => t.department === d.department);
+            const custom = d.title !== "" && !options.some((t) => t.title === d.title);
+            return (
+              <select
+                className={inputCls}
+                value={d.title}
+                onChange={(e) => {
+                  const pick = options.find((t) => t.title === e.target.value);
+                  setD((x) => ({ ...x, title: e.target.value, level: pick && levels.some((l) => l.id === pick.level) ? pick.level : x.level }));
+                }}
+              >
+                <option value="">Choose a designation</option>
+                {custom && <option value={d.title}>{d.title} (old title)</option>}
+                {options.map((t) => <option key={t.title} value={t.title}>{t.title}</option>)}
+              </select>
+            );
+          })()}
         </Field>
         <Field label="Reports to">
           <select className={inputCls} value={d.manager_id} onChange={(e) => set("manager_id", e.target.value)}>

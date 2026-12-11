@@ -50,7 +50,7 @@ export const POLICIES: Policy[] = [
     version: "0.9",
     effective: "On HR approval",
     status: "Draft",
-    accent: "#E91E63",
+    accent: "#FF5FA2",
     photo: "conduct",
     slides: [
       { kind: "cover" },

@@ -19,9 +19,21 @@ type Ticket = {
   slaDeadline: string | null;
   createdAt: string;
   updatedAt: string;
+  rating: number | null;
 };
 type Message = { id: number; from: "you" | "support"; author: string; body: string; at: string };
-type Detail = Ticket & { description: string; slaBreached: boolean; messages: Message[]; timeline: { label: string; at: string }[] };
+type Detail = Ticket & {
+  description: string;
+  slaBreached: boolean;
+  messages: Message[];
+  timeline: { label: string; at: string }[];
+  resolvedAt: string | null;
+  replyUntil: string | null;
+  canReply: boolean;
+  ratingComment: string;
+};
+const needsRating = (t: Ticket) => ["resolved", "closed"].includes(t.status) && t.rating == null;
+const at = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const TABS = [
@@ -63,6 +75,7 @@ function NewTicket({ onCreated, disabled }: { onCreated: (t: Ticket) => void; di
   const [sub, setSub] = useState<string>("");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
+  const [details, setDetails] = useState<Record<string, string>>({});
   const [priority, setPriority] = useState("medium");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -74,6 +87,7 @@ function NewTicket({ onCreated, disabled }: { onCreated: (t: Ticket) => void; di
     setSub("");
     setSubject("");
     setDescription("");
+    setDetails({});
     setPriority("medium");
     setError("");
   };
@@ -81,6 +95,7 @@ function NewTicket({ onCreated, disabled }: { onCreated: (t: Ticket) => void; di
   const pickSub = (name: string) => {
     setSub(name);
     setSubject(name);
+    setDetails({});
     setPriority(cat?.subcategories.find((s) => s.name === name)?.priority ?? "medium");
   };
 
@@ -92,7 +107,7 @@ function NewTicket({ onCreated, disabled }: { onCreated: (t: Ticket) => void; di
     try {
       const { ticket } = await call<{ ticket: Ticket }>("/api/helpdesk/tickets", {
         method: "POST",
-        body: JSON.stringify({ categoryId: cat.id, subcategory: sub, subject, description, priority }),
+        body: JSON.stringify({ categoryId: cat.id, subcategory: sub, subject, description, priority, details }),
       });
       setDone(ticket);
       onCreated(ticket);
@@ -241,6 +256,28 @@ function NewTicket({ onCreated, disabled }: { onCreated: (t: Ticket) => void; di
                     </select>
                   </label>
                 </div>
+                {subDef?.fields && (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    {subDef.fields.map((f) => (
+                      <label key={f.id} className="block">
+                        <span className="text-[13px] font-semibold text-stone-700">{f.label}</span>
+                        <select
+                          value={details[f.id] ?? ""}
+                          onChange={(e) => setDetails((d) => ({ ...d, [f.id]: e.target.value }))}
+                          required
+                          className="mt-1.5 h-11 w-full rounded-xl border border-line bg-panel px-3 text-[14px] text-ink focus:border-gold focus:outline-none"
+                        >
+                          <option value="" disabled>
+                            Choose…
+                          </option>
+                          {f.options.map((o) => (
+                            <option key={o}>{o}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <label className="mt-4 block">
                   <span className="text-[13px] font-semibold text-stone-700">Details</span>
                   <textarea
@@ -276,6 +313,96 @@ function NewTicket({ onCreated, disabled }: { onCreated: (t: Ticket) => void; di
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/* ---------------- rating survey (after ServiceDesk resolves) ---------------- */
+
+const STAR_WORDS = ["", "Very poor", "Poor", "Okay", "Good", "Excellent"];
+
+function RateTicket({ ticket, onRated }: { ticket: Detail; onRated: () => void }) {
+  const [stars, setStars] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (ticket.rating != null) {
+    return (
+      <div className="mt-4 rounded-2xl bg-gold-tint px-4 py-3 ring-1 ring-gold/40">
+        <p className="text-[13px] font-semibold text-ink">
+          You rated this <span aria-label={`${ticket.rating} out of 5`} className="text-gold-ink">{"★".repeat(ticket.rating)}{"☆".repeat(5 - ticket.rating)}</span> · thank you
+        </p>
+        {ticket.ratingComment && <p className="mt-1 text-[13px] text-stone-600">&ldquo;{ticket.ratingComment}&rdquo;</p>}
+      </div>
+    );
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stars) return;
+    setBusy(true);
+    setError("");
+    try {
+      await call(`/api/helpdesk/tickets/${ticket.id}/rate`, { method: "POST", body: JSON.stringify({ stars, comment }) });
+      onRated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save your rating.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shown = hover || stars;
+  return (
+    <motion.form
+      onSubmit={submit}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: EASE }}
+      className="mt-4 rounded-2xl bg-panel p-4 ring-1 ring-gold/50"
+    >
+      <fieldset>
+        <legend className="text-[14px] font-semibold text-ink">How did ServiceDesk do on this ticket?</legend>
+        <div className="mt-2 flex items-center gap-1" onMouseLeave={() => setHover(0)}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${n} star${n > 1 ? "s" : ""}: ${STAR_WORDS[n]}`}
+              aria-pressed={stars === n}
+              onMouseEnter={() => setHover(n)}
+              onFocus={() => setHover(n)}
+              onBlur={() => setHover(0)}
+              onClick={() => setStars(n)}
+              className={`flex h-11 w-11 items-center justify-center rounded-xl text-[26px] leading-none transition-transform active:scale-95 ${n <= shown ? "text-gold" : "text-stone-300"} hover:scale-110`}
+            >
+              ★
+            </button>
+          ))}
+          <span className="ml-2 text-[13px] font-medium text-stone-600" aria-live="polite">{STAR_WORDS[shown]}</span>
+        </div>
+      </fieldset>
+      {stars > 0 && (
+        <>
+          <label className="mt-3 block">
+            <span className="text-[12.5px] font-semibold text-stone-700">Anything to add? (optional)</span>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              placeholder={stars <= 2 ? "What went wrong?" : "What went well?"}
+              className="mt-1 w-full rounded-xl border border-line bg-panel px-3.5 py-2.5 text-[14px] text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none"
+            />
+          </label>
+          {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
+          <button type="submit" disabled={busy} className="mt-2 rounded-full bg-nil px-5 py-2.5 text-[13.5px] font-semibold text-white hover:bg-ink disabled:opacity-50">
+            {busy ? "Saving…" : "Submit rating"}
+          </button>
+        </>
+      )}
+    </motion.form>
   );
 }
 
@@ -384,10 +511,27 @@ function TicketThread({ id, onBack, onChanged }: { id: number; onBack: () => voi
                 </li>
               ))}
             </ol>
-            {t.messages.length === 0 && <p className="mt-4 text-[13px] text-stone-500">No replies yet. The team&apos;s answer will appear here.</p>}
+            {t.messages.length === 0 && !t.resolvedAt && <p className="mt-4 text-[13px] text-stone-500">No replies yet. The team&apos;s answer will appear here.</p>}
 
-            {t.status === "closed" ? (
-              <p className="mt-6 rounded-xl bg-parchment px-4 py-3 text-[13.5px] text-stone-600">This ticket is closed. Raise a new one if you still need help.</p>
+            {t.resolvedAt && (
+              <div className="mt-4 flex justify-start">
+                <div className="max-w-[85%] rounded-2xl rounded-tl-md bg-ok-tint px-4 py-3 text-ink ring-1 ring-ok/25">
+                  <p className="mb-1 text-[12px] font-bold text-ok">ServiceDesk · Resolved</p>
+                  <p className="text-[14px] leading-relaxed">
+                    Should you have any further concern, you can reply to this ticket within 24 hours
+                    {t.replyUntil ? ` (until ${at(t.replyUntil)})` : ""}. After that the reply option closes.
+                  </p>
+                  <p className="mt-1.5 text-[11.5px] text-stone-500">{when(t.resolvedAt)}</p>
+                </div>
+              </div>
+            )}
+
+            {["resolved", "closed"].includes(t.status) && <RateTicket ticket={t} onRated={() => { load(); onChanged(); }} />}
+
+            {!t.canReply ? (
+              <p className="mt-6 rounded-xl bg-parchment px-4 py-3 text-[13.5px] text-stone-600">
+                {t.status === "closed" ? "This ticket is closed." : "The 24-hour reply window has ended."} Raise a new ticket if you still need help.
+              </p>
             ) : (
               <form onSubmit={send} className="mt-6">
                 <label className="block">
@@ -397,7 +541,7 @@ function TicketThread({ id, onBack, onChanged }: { id: number; onBack: () => voi
                     onChange={(e) => setReply(e.target.value)}
                     rows={3}
                     maxLength={6000}
-                    placeholder="Write a reply to the support team…"
+                    placeholder={t.resolvedAt ? "Still not sorted? Tell us what's left… (this reopens the ticket)" : "Write a reply to the support team…"}
                     className="w-full rounded-2xl border border-line bg-panel px-4 py-3 text-[14px] text-ink placeholder:text-stone-400 focus:border-gold focus:outline-none"
                   />
                 </label>
@@ -474,6 +618,15 @@ export default function HelpDesk() {
     load();
   }, [load]);
 
+  // deep link from a ServiceDesk email: /help?ticket=123 opens that ticket's conversation
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("ticket"));
+    if (Number.isSafeInteger(id) && id > 0) {
+      setOpen(id);
+      requestAnimationFrame(() => document.getElementById("mine-h")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }, []);
+
   const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.id, (tickets ?? []).filter((x) => t.match(x.status)).length])), [tickets]);
   const shown = (tickets ?? []).filter((x) => TABS.find((t) => t.id === tab)!.match(x.status));
 
@@ -542,7 +695,7 @@ export default function HelpDesk() {
               return (
                 <li key={t.id}>
                   <button type="button" onClick={() => setOpen(t.id)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-ground sm:px-5">
-                    <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ backgroundColor: cat?.color ?? "#D4D4D8" }} />
+                    <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ backgroundColor: cat?.color ?? "#D2D4C6" }} />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-stone-500">
                         <span className="font-mono font-semibold text-stone-700">{t.ticketNumber}</span>
@@ -555,6 +708,7 @@ export default function HelpDesk() {
                         {t.assignee ? `With ${t.assignee}` : t.department ? `With ${t.department}` : "Being routed"} · updated {when(t.updatedAt)}
                       </span>
                     </span>
+                    {needsRating(t) && <span className="shrink-0 rounded-full bg-gold-tint px-2 py-0.5 text-[11.5px] font-bold text-gold-ink ring-1 ring-gold/40">★ Rate us</span>}
                     <StatusPill status={t.status} />
                   </button>
                 </li>

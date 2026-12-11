@@ -32,9 +32,22 @@ export default function ArticleView({ article, prev, next }: { article: DbPost; 
       </p>
 
       <div className="prose-body mt-8 border-t border-line pt-8 text-[16px] leading-[1.75] text-stone-800">
-        {article.body.map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
+        {article.body.map((p, i) => {
+          // a paragraph that is only "[label](/path or https://...)" renders as a link button
+          const link = p.match(/^\[([^\]]+)\]\((\/[^\s)]*|https:\/\/[^\s)]+)\)$/);
+          return link ? (
+            <p key={i} className="!my-3">
+              <a
+                href={link[2]}
+                className="inline-flex items-center gap-2 rounded-full bg-nil px-5 py-2.5 text-[14.5px] font-semibold text-white no-underline hover:bg-gold hover:text-nil"
+              >
+                {link[1]} <span aria-hidden>→</span>
+              </a>
+            </p>
+          ) : (
+            <p key={i}>{p}</p>
+          );
+        })}
       </div>
 
       <nav className="mt-12 grid gap-3 sm:grid-cols-2" aria-label="More updates">

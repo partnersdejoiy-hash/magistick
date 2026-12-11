@@ -15,6 +15,7 @@ export type MeUser = {
   location: string;
   photo_at: number;
   perms: PermId[];
+  mustChange?: boolean;
 };
 
 type Session = {
@@ -35,7 +36,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
-      setUser(res.ok ? ((await res.json()).user as MeUser) : null);
+      const u = res.ok ? ((await res.json()).user as MeUser) : null;
+      // a temporary password must be replaced before anything else
+      if (u?.mustChange && window.location.pathname !== "/change-password") window.location.replace("/change-password");
+      setUser(u);
     } catch {
       setUser(null);
     } finally {

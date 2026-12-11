@@ -2,6 +2,7 @@
 
 import type { DocSection } from "@/lib/policyDocs";
 import type { Policy } from "@/lib/policies";
+import { usePolicyStatus } from "@/lib/usePolicyStatus";
 
 const anchor = (n: number) => `section-${n + 1}`;
 
@@ -10,6 +11,7 @@ const anchor = (n: number) => `section-${n + 1}`;
  * (1, 1.1, 1.2…), tables, and a sticky table of contents. Prints cleanly.
  */
 export default function PolicyDoc({ policy, sections }: { policy: Policy; sections: DocSection[] }) {
+  const status = usePolicyStatus().statusOf(policy.slug, policy.status);
   return (
     <section aria-labelledby="doc-title" className="rounded-3xl border border-line bg-panel">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-6 py-6 sm:px-10">
@@ -35,7 +37,7 @@ export default function PolicyDoc({ policy, sections }: { policy: Policy; sectio
             </div>
             <div className="flex gap-1">
               <dt>Status:</dt>
-              <dd className="font-medium text-ink">{policy.status}</dd>
+              <dd className="font-medium text-ink">{status}</dd>
             </div>
           </dl>
         </div>
@@ -127,10 +129,10 @@ export default function PolicyDoc({ policy, sections }: { policy: Policy; sectio
             </section>
           ))}
 
-          <p className="rounded-xl bg-gold-tint px-4 py-3 text-[13px] leading-relaxed text-gold-ink">
-            This policy is a <strong>{policy.status.toLowerCase()}</strong> prepared for DEJOIY India Pvt. Ltd. and is pending review by HR and legal
+          {status === "Draft" && <p className="rounded-xl bg-gold-tint px-4 py-3 text-[13px] leading-relaxed text-gold-ink">
+            This policy is a <strong>draft</strong> prepared for DEJOIY India Pvt. Ltd. and is pending review by HR and legal
             counsel. Statutory references reflect Indian law as of October 2026; company-specific numbers are proposals until the policy is published.
-          </p>
+          </p>}
         </div>
       </div>
     </section>

@@ -7,7 +7,7 @@ import { FOUNDER, MISSION, NAME_MEANING, PROMISES, SPEECH, VISION } from "@/lib/
 
 export const metadata: Metadata = { title: "Founder's Vision — magistick" };
 
-function Sparkle({ className = "", color = "#EC407A" }: { className?: string; color?: string }) {
+function Sparkle({ className = "", color = "#FF5FA2" }: { className?: string; color?: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden className={`absolute ${className}`}>
       <path d="M8 0l1.9 6.1L16 8l-6.1 1.9L8 16l-1.9-6.1L0 8l6.1-1.9z" fill={color} />
@@ -15,7 +15,7 @@ function Sparkle({ className = "", color = "#EC407A" }: { className?: string; co
   );
 }
 
-const PART_COLORS = ["#E91E63", "#EC407A", "#14B8A6"];
+const PART_COLORS = ["#FF5FA2", "#FF5FA2", "#14B8A6"];
 
 /** Founder's Vision: founder hero, what DEJOIY means, the six letter-values, vision & mission, her address, and promises. */
 export default function VisionPage() {
@@ -74,7 +74,7 @@ export default function VisionPage() {
       {/* Vision & mission */}
       <section aria-label="Vision and mission" className="grid gap-4 md:grid-cols-2">
         <div className="relative overflow-hidden rounded-3xl bg-gold p-7 text-nil sm:p-9">
-          <Sparkle className="right-6 top-6 h-8 w-8" color="#262626" />
+          <Sparkle className="right-6 top-6 h-8 w-8" color="#0B1230" />
           <p className="text-[12px] font-bold uppercase tracking-wider">Our vision</p>
           <p className="mt-3 font-display text-[24px] font-semibold leading-snug sm:text-[28px]">{VISION}</p>
         </div>
@@ -152,7 +152,7 @@ export default function VisionPage() {
           ))}
         </dl>
         <div className="mt-9 flex flex-wrap gap-3">
-          <Link href="/policies" className="btn-magic inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[14px] font-bold text-nil hover:bg-[#F48FB1]">
+          <Link href="/policies" className="btn-magic inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[14px] font-bold text-nil hover:bg-[#FF5FA2]">
             See how it works in our policies <IconArrowRight size={16} />
           </Link>
           <Link href="/help" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-[14px] font-semibold text-white ring-1 ring-white/30 hover:ring-gold">

@@ -13,6 +13,7 @@
 
 export const LEVELS = [
   { id: "super_admin", label: "Super Admin", rank: 100, blurb: "Owns the portal. Every permission, always." },
+  { id: "director", label: "Director / CEO", rank: 95, blurb: "Board, CEO and CXOs. Sees and steers the whole company." },
   { id: "admin", label: "Admin", rank: 90, blurb: "Runs the portal day to day across all departments." },
   { id: "dept_head", label: "Department Head / VP", rank: 80, blurb: "Leads a whole department." },
   { id: "sr_manager", label: "Senior Manager / AVP", rank: 70, blurb: "Runs several programs or LOBs." },
@@ -35,18 +36,25 @@ export const isLevel = (v: unknown): v is LevelId => typeof v === "string" && v 
 export const rankOf = (l: LevelId) => LEVEL_BY_ID[l].rank;
 
 /** Departments, each with its dye and block-print stamp (see components/Stamp). */
+/**
+ * The one department list for every app on the DEJOIY BPO database (magistick,
+ * OrbitDesk, serve-me-now, Tempo, Uplift...). magistick writes it to the shared
+ * org_departments table; other apps read that table. Labels match OrbitDesk's teams.
+ */
 export const DEPARTMENTS = [
+  { id: "leadership", label: "Leadership", dye: "#6D1F33", stamp: "star" },
   { id: "operations", label: "Operations", dye: "#2B3A8C", stamp: "chevron" },
   { id: "quality", label: "Quality", dye: "#B3261E", stamp: "flower" },
-  { id: "training", label: "Training", dye: "#B7791F", stamp: "sun" },
-  { id: "wfm", label: "WFM", dye: "#2F6B3B", stamp: "leaf" },
-  { id: "mis", label: "MIS", dye: "#6B4A2E", stamp: "grid" },
+  { id: "training", label: "Training & Development", dye: "#B7791F", stamp: "sun" },
+  { id: "wfm", label: "Workforce Management", dye: "#2F6B3B", stamp: "leaf" },
+  { id: "mis", label: "MIS & Reporting", dye: "#6B4A2E", stamp: "grid" },
   { id: "hr", label: "HR", dye: "#B0386A", stamp: "lotus" },
-  { id: "payroll", label: "Payroll & Finance", dye: "#1F6F78", stamp: "diamond" },
   { id: "recruitment", label: "Recruitment", dye: "#C2561A", stamp: "dots" },
+  { id: "payroll", label: "Finance", dye: "#1F6F78", stamp: "diamond" },
   { id: "it", label: "IT", dye: "#3D5A80", stamp: "lattice" },
-  { id: "admin_facilities", label: "Admin & Facilities", dye: "#5E6B2A", stamp: "wave" },
-  { id: "leadership", label: "Leadership", dye: "#6D1F33", stamp: "star" },
+  { id: "admin_facilities", label: "Administration & Facilities", dye: "#5E6B2A", stamp: "wave" },
+  { id: "security", label: "Security", dye: "#3A3F47", stamp: "grid" },
+  { id: "legal", label: "Legal & Compliance", dye: "#4B3B73", stamp: "diamond" },
   { id: "sales", label: "Sales & BD", dye: "#0E7C6B", stamp: "paisley" },
 ] as const;
 
@@ -57,6 +65,96 @@ export const DEPT_BY_ID = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d])) 
   (typeof DEPARTMENTS)[number]
 >;
 export const isDept = (v: unknown): v is DeptId => typeof v === "string" && v in DEPT_BY_ID;
+
+/**
+ * The five tiers every app shows and maps its own roles from.
+ * OrbitDesk: super_admin -> super_admin, leadership -> admin, manager -> manager, the rest -> employee.
+ */
+export const TIERS = [
+  { id: "super_admin", label: "Super admin", levels: ["super_admin"] },
+  { id: "leadership", label: "Director / CEO", levels: ["director", "admin"] },
+  { id: "manager", label: "Manager", levels: ["dept_head", "sr_manager", "ops_manager", "asst_manager"] },
+  { id: "team_leader", label: "Team leader", levels: ["team_leader", "specialist"] },
+  { id: "associate", label: "Associate", levels: ["sr_associate", "associate", "trainee"] },
+] as const;
+export type TierId = (typeof TIERS)[number]["id"];
+export const tierOf = (l: LevelId): TierId => TIERS.find((t) => (t.levels as readonly string[]).includes(l))!.id;
+
+/** Default designations (job titles) per department, each with the level it usually carries. Editable in magistick admin. */
+export const DEFAULT_DESIGNATIONS: Record<DeptId, [title: string, level: LevelId][]> = {
+  leadership: [
+    ["Chairman", "director"], ["Managing Director", "director"], ["Director", "director"], ["Chief Executive Officer (CEO)", "director"],
+    ["Chief Operating Officer (COO)", "director"], ["Chief Financial Officer (CFO)", "director"], ["Chief Technology Officer (CTO)", "director"],
+    ["Chief Human Resources Officer (CHRO)", "director"], ["Business Head", "dept_head"], ["Chief of Staff", "sr_manager"],
+    ["Executive Assistant to the CEO", "specialist"],
+  ],
+  operations: [
+    ["Vice President, Operations", "dept_head"], ["AVP, Operations", "sr_manager"], ["Senior Operations Manager", "sr_manager"],
+    ["Operations Manager", "ops_manager"], ["Assistant Manager, Operations", "asst_manager"], ["Team Leader", "team_leader"],
+    ["Subject Matter Expert (SME)", "specialist"], ["Senior Customer Support Associate", "sr_associate"],
+    ["Customer Support Associate", "associate"], ["Chat Support Associate", "associate"], ["Voice Process Associate", "associate"],
+    ["Retention Associate", "associate"], ["Back Office Associate", "associate"], ["Trainee Associate", "trainee"],
+  ],
+  quality: [
+    ["Head of Quality", "dept_head"], ["Quality Manager", "ops_manager"], ["Assistant Manager, Quality", "asst_manager"],
+    ["Quality Team Leader", "team_leader"], ["Senior Quality Analyst", "specialist"], ["Quality Analyst", "specialist"],
+    ["Quality Trainee", "trainee"],
+  ],
+  training: [
+    ["Head of Training", "dept_head"], ["Training Manager", "ops_manager"], ["Assistant Manager, Training", "asst_manager"],
+    ["Senior Trainer", "specialist"], ["Process Trainer", "specialist"], ["Soft Skills Trainer", "specialist"],
+    ["Voice & Accent Trainer", "specialist"], ["Training Coordinator", "sr_associate"],
+  ],
+  wfm: [
+    ["Head of Workforce Management", "dept_head"], ["WFM Manager", "ops_manager"], ["Assistant Manager, WFM", "asst_manager"],
+    ["Capacity Planner", "specialist"], ["Scheduler", "specialist"], ["Real-Time Analyst", "specialist"], ["WFM Executive", "associate"],
+  ],
+  mis: [
+    ["Head of MIS", "dept_head"], ["MIS Manager", "ops_manager"], ["Senior MIS Analyst", "specialist"], ["MIS Analyst", "specialist"],
+    ["Data Analyst", "specialist"], ["Reporting Executive", "associate"],
+  ],
+  hr: [
+    ["Head of HR", "dept_head"], ["HR Manager", "ops_manager"], ["HR Business Partner", "asst_manager"],
+    ["Employee Relations Lead", "team_leader"], ["HR Generalist", "specialist"], ["HR Executive", "associate"],
+    ["HR Operations Executive", "associate"], ["Employee Engagement Executive", "associate"], ["HR Intern", "trainee"],
+  ],
+  recruitment: [
+    ["Head of Talent Acquisition", "dept_head"], ["Talent Acquisition Manager", "ops_manager"], ["Recruitment Lead", "team_leader"],
+    ["Senior Recruiter", "specialist"], ["Recruiter", "associate"], ["Sourcing Executive", "associate"],
+    ["Recruitment Coordinator", "associate"],
+  ],
+  payroll: [
+    ["Finance Controller", "dept_head"], ["Finance Manager", "ops_manager"], ["Payroll Manager", "asst_manager"],
+    ["Accounts Manager", "asst_manager"], ["Senior Accountant", "specialist"], ["Accountant", "associate"],
+    ["Payroll Executive", "associate"], ["Accounts Executive", "associate"], ["Billing Executive", "associate"],
+    ["Accounts Intern", "trainee"],
+  ],
+  it: [
+    ["Head of IT", "dept_head"], ["IT Manager", "ops_manager"], ["IT Support Lead", "team_leader"],
+    ["System Administrator", "specialist"], ["Network Administrator", "specialist"], ["Software Developer", "specialist"],
+    ["Senior IT Support Engineer", "sr_associate"], ["IT Support Engineer", "associate"], ["Desktop Support Technician", "associate"],
+    ["IT Intern", "trainee"],
+  ],
+  admin_facilities: [
+    ["Head of Administration", "dept_head"], ["Facilities Manager", "ops_manager"], ["Admin Manager", "asst_manager"],
+    ["Admin Supervisor", "team_leader"], ["Housekeeping Supervisor", "team_leader"], ["Admin Executive", "associate"],
+    ["Facilities Executive", "associate"], ["Front Desk Executive / Receptionist", "associate"], ["Transport Coordinator", "associate"],
+    ["Electrician", "associate"], ["Maintenance Technician", "associate"], ["Housekeeping Staff", "associate"],
+    ["Pantry Staff", "associate"], ["Office Assistant", "associate"], ["Driver", "associate"],
+  ],
+  security: [
+    ["Security Manager", "ops_manager"], ["Security Supervisor", "team_leader"], ["Fire & Safety Officer", "specialist"],
+    ["Security Officer", "sr_associate"], ["Security Guard", "associate"], ["CCTV Operator", "associate"],
+  ],
+  legal: [
+    ["Head of Legal & Compliance", "dept_head"], ["Compliance Manager", "ops_manager"], ["Information Security Officer", "specialist"],
+    ["Data Protection Officer", "specialist"], ["Legal Executive", "associate"], ["Compliance Executive", "associate"],
+  ],
+  sales: [
+    ["Head of Sales & BD", "dept_head"], ["Business Development Manager", "ops_manager"], ["Client Relationship Manager", "asst_manager"],
+    ["Account Manager", "specialist"], ["Business Development Executive", "associate"], ["Inside Sales Executive", "associate"],
+  ],
+};
 
 export const PERMISSIONS = [
   { id: "view_directory", group: "People", label: "View people directory" },
@@ -84,6 +182,7 @@ const LEAD: PermId[] = [...EVERYONE, "view_team", "manage_users_team"];
 
 export const DEFAULT_MATRIX: Record<LevelId, PermId[]> = {
   super_admin: [...PERM_IDS],
+  director: PERM_IDS.filter((p) => p !== "manage_roles"),
   admin: PERM_IDS.filter((p) => p !== "manage_roles"),
   dept_head: [...LEAD, "manage_users_dept", "publish_posts_dept", "publish_posts_all", "view_audit"],
   sr_manager: [...LEAD, "manage_users_dept", "publish_posts_dept"],

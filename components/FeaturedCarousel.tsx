@@ -101,7 +101,7 @@ export default function FeaturedCarousel({ view, onView }: { view: GeoView; onVi
                   <p className="mt-3 line-clamp-3 max-w-[56ch] text-[15px] leading-relaxed text-white/85">{p.excerpt}</p>
                   <Link
                     href={`/updates/${p.slug}`}
-                    className="btn-magic mt-6 inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[14px] font-bold text-nil shadow-lg hover:bg-[#F48FB1]"
+                    className="btn-magic mt-6 inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[14px] font-bold text-nil shadow-lg hover:bg-[#FF5FA2]"
                   >
                     Learn more <span aria-hidden>→</span>
                   </Link>

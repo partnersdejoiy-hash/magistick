@@ -6,11 +6,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/roles";
 import { DEPT_BY_ID, LEVEL_BY_ID } from "@/lib/rbac";
-import { Avatar, Stamp, stampBandStyle } from "./Stamp";
+import { Avatar, Stamp } from "./Stamp";
 import { IconChevronDown, IconExternal, IconSearch } from "./icons";
 
 const NAV = [
   { href: "/", label: "Home" },
+  { href: "/work", label: "My work" },
   { href: "/apps", label: "Apps" },
   { href: "/updates", label: "Updates" },
   { href: "/directory", label: "Directory" },
@@ -31,6 +32,8 @@ const ADMIN_PERMS = [
   "publish_posts_dept",
   "publish_posts_all",
 ] as const;
+
+const DOTS = ["#D9FF3A", "#A5D8FF", "#FF7FC8", "#FF7A1A", "#7BE8B0", "#FFD43B", "#C3A6FF", "#FF6B6B", "#111111"];
 
 type QuickApp = { id: string; name: string; href: string; category: string };
 
@@ -71,7 +74,7 @@ function QuickLinks() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="on-nil flex h-9 items-center gap-1 rounded-md px-2.5 text-[13px] font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+        className="flex h-10 items-center gap-1 rounded-full bg-black/5 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-black/10"
       >
         Quick links <IconChevronDown size={14} />
       </button>
@@ -178,7 +181,7 @@ function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${user.name}, account menu`}
-        className="on-nil flex items-center rounded-full p-0.5 transition-shadow hover:shadow-[0_0_0_2px_rgba(255,255,255,0.25)]"
+        className="flex items-center rounded-full bg-black/5 p-1 transition-shadow hover:shadow-[0_0_0_2px_#111]"
       >
         <Avatar id={user.id} v={user.photo_at} name={user.name} dept={user.department} size={32} />
       </button>
@@ -224,6 +227,9 @@ function UserMenu() {
               {photoMsg}
             </p>
           )}
+          <Link role="menuitem" href="/profile" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-[13.5px] font-semibold text-ink hover:bg-ground">
+            Edit my profile
+          </Link>
           <Link role="menuitem" href="/directory" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-[13.5px] text-ink hover:bg-ground">
             My place in the org
           </Link>
@@ -247,20 +253,21 @@ function Search() {
   return (
     <form
       role="search"
-      className="relative hidden md:block lg:hidden xl:block"
+      className="relative hidden min-w-0 flex-1 md:block"
       onSubmit={(e) => {
         e.preventDefault();
         if (q.trim()) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
       }}
     >
-      <IconSearch size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/60" />
+      <IconSearch size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-500" />
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search apps, people, updates"
         aria-label="Search apps, people and updates"
-        className="on-nil h-9 w-64 rounded-md border border-white/10 bg-nil-2 pl-9 pr-3 text-[13px] text-white placeholder:text-white/55 focus:border-gold/70 focus:outline-none xl:w-52 2xl:w-72"
+        className="h-12 w-full rounded-full border border-transparent bg-white pl-11 pr-24 text-[14.5px] text-ink shadow-[0_1px_2px_rgba(17,17,17,0.06)] placeholder:text-stone-500 focus:border-ink focus:outline-none"
       />
+      <button type="submit" className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-ink px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-black">Search</button>
     </form>
   );
 }
@@ -277,96 +284,75 @@ export default function Header() {
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
 
   return (
-    <header className="sticky top-0 z-40">
-      <div className="stars relative bg-nil text-white">
-        <div className="relative mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="on-nil flex shrink-0 items-center gap-2 rounded-md" aria-label="magistick home">
-            <span className="logo-glint flex h-7 w-7 items-center justify-center rounded-md bg-gold">
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-                <path d="M8 0l1.9 6.1L16 8l-6.1 1.9L8 16l-1.9-6.1L0 8l6.1-1.9z" fill="#262626" />
-              </svg>
-            </span>
-            <span className="font-display text-[19px] font-semibold tracking-tight">magistick</span>
-          </Link>
-
-          {signedIn && (
-            <nav className="hidden h-14 items-stretch lg:flex" aria-label="Primary">
-              {items.map((it) => (
-                <Link
-                  key={it.href}
-                  href={it.href}
-                  aria-current={active(it.href) ? "page" : undefined}
-                  className={`on-nil relative flex items-center whitespace-nowrap px-2.5 text-[13.5px] font-medium transition-colors xl:px-3 ${
-                    active(it.href) ? "text-white" : "text-white/70 hover:text-white"
-                  }`}
-                >
-                  {it.label}
-                  {active(it.href) && (
-                    <motion.span
-                      layoutId="nav-glow"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-magenta shadow-[0_0_12px_2px_rgba(233,30,99,0.6)]"
-                    />
-                  )}
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          {signedIn && (
-            <div className="ml-auto flex items-center gap-2">
-              <Search />
-              <Link
-                href="/search"
-                aria-label="Search"
-                className="on-nil hidden h-9 w-9 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white lg:flex xl:hidden"
-              >
-                <IconSearch size={17} />
-              </Link>
-              <div className="hidden sm:block lg:hidden 2xl:block">
-                <QuickLinks />
-              </div>
-              <UserMenu />
-              <button
-                type="button"
-                onClick={() => setMenu((m) => !m)}
-                aria-expanded={menu}
-                aria-controls="mobile-nav"
-                className="on-nil flex h-9 items-center rounded-md px-2.5 text-[13px] font-medium text-white/85 hover:bg-white/10 lg:hidden"
-              >
-                Menu
-              </button>
-            </div>
-          )}
+    <header className="sticky top-0 z-40 bg-ground/90 backdrop-blur-md">
+      <div className="bg-nil text-white">
+        <div className="mx-auto flex h-9 w-full max-w-7xl items-center justify-between gap-4 px-4 text-[12.5px] sm:px-6 lg:px-8">
+          <span className="text-white/85">DEJOIY BPO · one home for apps, updates and help</span>
+          <span className="hidden items-center gap-5 text-white/85 sm:flex">
+            <Link href="/help" className="hover:text-gold">Get help</Link>
+            <Link href="/policies" className="hover:text-gold">Policies</Link>
+          </span>
         </div>
-        {signedIn && menu && (
-          <nav id="mobile-nav" aria-label="Primary" className="border-t border-white/10 px-4 pb-3 pt-2 lg:hidden">
-            <form
-              role="search"
-              action="/search"
-              className="mb-2 md:hidden"
+      </div>
+      <div className="mx-auto flex h-[76px] w-full max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2 rounded-xl" aria-label="magistick home">
+          <span className="flex h-10 w-10 -rotate-6 items-center justify-center rounded-xl bg-gold font-display text-[17px] font-extrabold text-ink">:D</span>
+          <span className="font-display text-[24px] font-extrabold tracking-[-0.03em] text-ink">magistick</span>
+        </Link>
+        {signedIn && <Search />}
+        {signedIn && (
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/search" aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/5 text-ink hover:bg-black/10 md:hidden">
+              <IconSearch size={18} />
+            </Link>
+            <div className="hidden sm:block">
+              <QuickLinks />
+            </div>
+            <UserMenu />
+            <button
+              type="button"
+              onClick={() => setMenu((m) => !m)}
+              aria-expanded={menu}
+              aria-controls="mobile-nav"
+              className="flex h-11 items-center rounded-full bg-ink px-4 text-[13.5px] font-semibold text-white lg:hidden"
             >
-              <input
-                name="q"
-                placeholder="Search apps, people, updates"
-                aria-label="Search"
-                className="on-nil h-10 w-full rounded-md border border-white/10 bg-nil-2 px-3 text-[14px] text-white placeholder:text-white/55 focus:outline-none"
-              />
-            </form>
-            {items.map((it) => (
-              <Link
-                key={it.href}
-                href={it.href}
-                aria-current={active(it.href) ? "page" : undefined}
-                className={`on-nil block rounded-md px-3 py-2.5 text-[15px] ${active(it.href) ? "bg-white/10 text-white" : "text-white/80"}`}
-              >
-                {it.label}
-              </Link>
-            ))}
-          </nav>
+              Menu
+            </button>
+          </div>
         )}
       </div>
-      {signedIn && <div className="h-2.5" style={stampBandStyle(user!.department)} aria-hidden />}
+      {signedIn && (
+        <nav className="mx-auto hidden w-full max-w-7xl flex-wrap items-center gap-2 px-4 pb-3 sm:px-6 lg:flex lg:px-8" aria-label="Primary">
+          {items.map((it, i) => (
+            <Link
+              key={it.href}
+              href={it.href}
+              aria-current={active(it.href) ? "page" : undefined}
+              className={`flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors ${
+                active(it.href) ? "bg-ink text-gold" : "bg-black/[0.06] text-ink hover:bg-black/10"
+              }`}
+            >
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: DOTS[i % DOTS.length] }} aria-hidden />
+              {it.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {signedIn && menu && (
+        <nav id="mobile-nav" aria-label="Primary" className="grid grid-cols-2 gap-2 px-4 pb-4 lg:hidden">
+          {items.map((it, i) => (
+            <Link
+              key={it.href}
+              href={it.href}
+              aria-current={active(it.href) ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-2xl px-4 py-3 text-[15px] font-semibold ${active(it.href) ? "bg-ink text-gold" : "bg-white text-ink"}`}
+            >
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: DOTS[i % DOTS.length] }} aria-hidden />
+              {it.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

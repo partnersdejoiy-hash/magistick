@@ -7,9 +7,11 @@ import type { PermId } from "@/lib/rbac";
 import { DEPT_BY_ID, LEVEL_BY_ID } from "@/lib/rbac";
 import NotAllowed from "../NotAllowed";
 import { Stamp } from "../Stamp";
+import AccessSheet from "./AccessSheet";
 import AppAccess from "./AppAccess";
 import Apps from "./Apps";
 import Audit from "./Audit";
+import Designations from "./Designations";
 import Overview from "./Overview";
 import People from "./People";
 import Roles from "./Roles";
@@ -19,8 +21,10 @@ const MANAGE: PermId[] = ["manage_users_team", "manage_users_dept", "manage_user
 const TABS: { id: string; label: string; anyOf: PermId[] }[] = [
   { id: "overview", label: "Organisation", anyOf: MANAGE },
   { id: "people", label: "People", anyOf: MANAGE },
+  { id: "org", label: "Departments & designations", anyOf: ["manage_roles", ...MANAGE] },
   { id: "roles", label: "Roles & permissions", anyOf: ["manage_roles", ...MANAGE] },
-  { id: "access", label: "App access", anyOf: ["manage_app_access"] },
+  { id: "sheet", label: "App access sheet", anyOf: ["manage_app_access"] },
+  { id: "access", label: "App rules", anyOf: ["manage_app_access"] },
   { id: "apps", label: "Apps", anyOf: ["manage_apps"] },
   { id: "audit", label: "Audit log", anyOf: ["view_audit"] },
 ];
@@ -40,11 +44,11 @@ export default function AdminConsole() {
   const open = (id: string) => router.push(`/admin?tab=${id}`, { scroll: false });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[220px_1fr] lg:gap-8">
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
+      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <div className="rounded-xl bg-nil p-3 text-white">
           <div className="flex items-center gap-2 px-2 pb-3 pt-1">
-            <Stamp dept={user.department} size={14} color="#EC407A" />
+            <Stamp dept={user.department} size={14} color="#FF5FA2" />
             <div className="min-w-0">
               <p className="truncate text-[13.5px] font-semibold">Admin</p>
               <p className="truncate text-[12px] text-white/65">
@@ -87,8 +91,12 @@ export default function AdminConsole() {
           <Overview onOpen={open} />
         ) : current.id === "people" ? (
           <People />
+        ) : current.id === "org" ? (
+          <Designations />
         ) : current.id === "roles" ? (
           <Roles />
+        ) : current.id === "sheet" ? (
+          <AccessSheet />
         ) : current.id === "access" ? (
           <AppAccess />
         ) : current.id === "apps" ? (

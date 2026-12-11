@@ -1,12 +1,11 @@
 import Link from "next/link";
 import HelpDesk from "@/components/HelpDesk";
-import { IconArrowRight, IconExternal } from "@/components/icons";
+import { IconArrowRight } from "@/components/icons";
 import { Stamp } from "@/components/Stamp";
-import { IT_HELPDESK_URL } from "@/lib/data";
 
 export const metadata = { title: "Get Help — magistick" };
 
-/** Get Help: raise and follow OrbitDesk tickets here; IT keeps its own tool; POSH goes to the IC. */
+/** Get Help: raise and follow tickets here (they live in OrbitDesk and show in serve-me-now too); POSH goes to the IC. */
 export default function HelpPage() {
   return (
     <div className="space-y-8">
@@ -26,21 +25,22 @@ export default function HelpPage() {
         <HelpDesk />
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section aria-labelledby="it-h" className="rounded-3xl bg-panel p-5 ring-1 ring-line">
-            <h2 id="it-h" className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-              <Stamp dept="it" size={16} /> IT help desk
+          <section aria-labelledby="it-h" className="rounded-3xl bg-nil p-5 text-white">
+            <h2 id="it-h" className="flex items-center gap-2 text-[15px] font-semibold">
+              <Stamp dept="it" size={16} /> serve-me-now
             </h2>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-stone-600">Laptop, network, VPN, passwords and system access go to the IT team&rsquo;s own tool.</p>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-white/80">
+              Order a laptop, ID card, cab or letter from the catalog, and see every ticket you raised here with its replies.
+            </p>
             <a
-              href={IT_HELPDESK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-disabled={IT_HELPDESK_URL === "#"}
-              className="mt-4 inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-[13.5px] font-semibold text-ink hover:border-gold"
+              href="/api/sso/orbitdesk?to=serve-me-now"
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-[13.5px] font-bold text-nil hover:bg-white"
             >
-              Submit IT ticket <IconExternal size={14} />
+              Open serve-me-now <IconArrowRight size={14} />
             </a>
-            {IT_HELPDESK_URL === "#" && <p className="mt-3 text-[12.5px] text-stone-500">The IT tool is still being built; this button will open it once it&rsquo;s live.</p>}
+            <Link href="/guides/which-desk" className="mt-3 block text-[13px] font-semibold text-white/85 underline decoration-gold underline-offset-4 hover:text-white">
+              Not sure where to raise it? See the guide
+            </Link>
           </section>
 
           <section aria-labelledby="posh-h" className="rounded-3xl bg-[#A855F7] p-5 text-white">

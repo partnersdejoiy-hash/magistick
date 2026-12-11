@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { photoUrl, type PhotoKey } from "@/lib/photos";
 import type { Policy, Slide } from "@/lib/policies";
+import { usePolicyStatus } from "@/lib/usePolicyStatus";
 import { APP_ICONS, IconArrowRight, IconCheck } from "./icons";
+import PolicyApproval from "./PolicyApproval";
 
 /**
  * A policy as a slide deck: arrows, keyboard (←/→/Home/End), swipe, fullscreen,
@@ -20,7 +22,7 @@ function Photo({ k, className = "", w = 1600 }: { k: PhotoKey; className?: strin
   return <img src={photoUrl(k, w)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} />;
 }
 
-function Sparkle({ className = "", color = "#EC407A" }: { className?: string; color?: string }) {
+function Sparkle({ className = "", color = "#FF5FA2" }: { className?: string; color?: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden className={`absolute ${className}`}>
       <path d="M8 0l1.9 6.1L16 8l-6.1 1.9L8 16l-1.9-6.1L0 8l6.1-1.9z" fill={color} />
@@ -35,6 +37,7 @@ function SlideTitle({ children }: { children: ReactNode }) {
 /* ---------------- slide layouts ---------------- */
 
 function Cover({ p }: { p: Policy }) {
+  const status = usePolicyStatus().statusOf(p.slug, p.status);
   return (
     <div className="relative h-full min-h-[460px] overflow-hidden text-white">
       <Photo k={p.photo} className="absolute inset-0" />
@@ -47,7 +50,7 @@ function Cover({ p }: { p: Policy }) {
         <h2 className="mt-4 font-display text-[36px] font-semibold leading-[1.05] drop-shadow-md sm:text-[54px]">{p.title}</h2>
         <p className="mt-4 max-w-xl text-[15.5px] leading-relaxed text-white/90 sm:text-[17px]">{p.summary}</p>
         <div className="mt-6 flex flex-wrap items-center gap-2 text-[12.5px] font-medium">
-          <span className="rounded-md bg-gold px-2 py-0.5 font-bold text-nil">{p.status}</span>
+          <span className={`rounded-md px-2 py-0.5 font-bold ${status === "Published" ? "bg-ok text-white" : "bg-gold text-nil"}`}>{status}</span>
           <span className="rounded-md bg-black/30 px-2 py-0.5">Owner: {p.owner}</span>
           <span className="rounded-md bg-black/30 px-2 py-0.5">v{p.version}</span>
           <span className="rounded-md bg-black/30 px-2 py-0.5">Effective: {p.effective}</span>
@@ -215,7 +218,7 @@ function Contact({ p, s }: { p: Policy; s: Extract<Slide, { kind: "contact" }> }
       </ul>
       <Link
         href="/help"
-        className="btn-magic mt-8 inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[14px] font-bold text-nil hover:bg-[#F48FB1]"
+        className="btn-magic mt-8 inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[14px] font-bold text-nil hover:bg-[#FF5FA2]"
       >
         Go to Get Help <IconArrowRight size={16} />
       </Link>
@@ -246,6 +249,7 @@ function SlideView({ p, s }: { p: Policy; s: Slide }) {
 
 export default function PolicyDeck({ policy, prev, next, children }: { policy: Policy; prev?: Policy; next?: Policy; children?: ReactNode }) {
   const total = policy.slides.length;
+  const liveStatus = usePolicyStatus().statusOf(policy.slug, policy.status);
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [asPage, setAsPage] = useState(false);
@@ -373,7 +377,7 @@ export default function PolicyDeck({ policy, prev, next, children }: { policy: P
                   aria-label={`Go to slide ${n + 1}`}
                   onClick={() => go(n)}
                   className="h-2.5 rounded-full transition-all duration-300"
-                  style={{ width: n === i ? 28 : 10, backgroundColor: n === i ? policy.accent : "#D4D4D8" }}
+                  style={{ width: n === i ? 28 : 10, backgroundColor: n === i ? policy.accent : "#D2D4C6" }}
                 />
               ))}
               <span className="tabular ml-2 text-[12.5px] text-stone-500">
@@ -387,9 +391,10 @@ export default function PolicyDeck({ policy, prev, next, children }: { policy: P
         </div>
       )}
 
+      <PolicyApproval policy={policy} />
       <p className="text-[12.5px] text-stone-500">
-        Tip: use ← → keys or swipe. This policy is a <strong className="font-semibold text-stone-700">{policy.status.toLowerCase()}</strong> pending
-        HR and legal review; company-specific numbers may change before it is published.
+        Tip: use ← → keys or swipe.
+        {liveStatus === "Draft" && " This policy is a draft pending HR approval; company-specific numbers may change before it is published."}
       </p>
 
       {children}

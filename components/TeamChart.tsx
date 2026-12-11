@@ -139,7 +139,7 @@ export default function TeamChart() {
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? "Hide" : "Show"} ${children.length} people reporting to ${p.name}`}
                 className={`flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-bold transition-colors ${
-                  isOpen ? "bg-nil text-white" : "bg-gold text-nil hover:bg-[#F48FB1]"
+                  isOpen ? "bg-nil text-white" : "bg-gold text-nil hover:bg-[#FF5FA2]"
                 }`}
               >
                 {children.length}
@@ -243,7 +243,7 @@ export default function TeamChart() {
           No one is in the directory yet. Admins add people under Admin → People.
         </p>
       ) : (
-        <div ref={scroller} className="scroll-thin overflow-auto rounded-3xl bg-[radial-gradient(circle,#D4D4D8_1px,transparent_1px)] [background-size:22px_22px] p-6 ring-1 ring-line" data-noreveal>
+        <div ref={scroller} className="scroll-thin overflow-auto rounded-3xl bg-[radial-gradient(circle,#D2D4C6_1px,transparent_1px)] [background-size:22px_22px] p-6 ring-1 ring-line" data-noreveal>
           <div className="org-tree w-max min-w-full" style={{ zoom }}>
             <ul>
               {roots.map(renderNode)}

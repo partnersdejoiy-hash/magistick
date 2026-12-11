@@ -1,51 +1,9 @@
-import pg from "pg";
 import { randomUUID } from "crypto";
 import { ARTICLES } from "./data";
-import { LEVEL_IDS } from "./rbac";
+import { DEFAULT_DESIGNATIONS, DEPARTMENTS, LEVEL_IDS } from "./rbac";
 import { postImageUrl } from "./postImages";
-
-/**
- * Postgres access for magistick (DEJOIY BPO Supabase, schema "portal").
- *
- * Tables are created lazily via ensureSchema() — CREATE TABLE IF NOT EXISTS,
- * so the first API call after deploy self-initializes. No separate migration
- * step; Deepak only adds DATABASE_URL in Vercel env vars.
- *
- * sql() keeps the same shape the code used with Neon: a tagged template
- * (sql()`SELECT ... WHERE id = ${id}`) and .query(text, params), both
- * resolving to the result rows.
- */
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Rows = Record<string, any>[];
-type Sql = {
-  (strings: TemplateStringsArray, ...values: unknown[]): Promise<Rows>;
-  query(text: string, params?: unknown[]): Promise<Rows>;
-};
-
-let _sql: Sql | null = null;
-
-export function sql(): Sql {
-  // SUPABASE_DATABASE_URL (magistick_app role, schema "portal" in the DEJOIY BPO database) wins;
-  // without it magistick keeps using its old DATABASE_URL, so switching back is one env var.
-  // Forgive copy-paste slips in Vercel: spaces, wrapping quotes, or a pasted "KEY=" prefix.
-  const url = (process.env.SUPABASE_DATABASE_URL || process.env.DATABASE_URL || "")
-    .trim()
-    .replace(/^[A-Z_]+=/, "")
-    .replace(/^["'`]+|["'`]+$/g, "")
-    .trim();
-  if (!url) throw new Error("SUPABASE_DATABASE_URL is not set — add it in Vercel env vars.");
-  if (!/^postgres(ql)?:\/\//.test(url)) throw new Error("SUPABASE_DATABASE_URL must start with postgresql:// — check the value in Vercel.");
-  if (!_sql) {
-    const pool = new pg.Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 5_000 });
-    const query = async (text: string, params: unknown[] = []) => (await pool.query(text, params)).rows as Rows;
-    const tag = ((strings: TemplateStringsArray, ...values: unknown[]) =>
-      query(strings.reduce((text, part, i) => `${text}$${i}${part}`), values)) as Sql;
-    tag.query = query;
-    _sql = tag;
-  }
-  return _sql;
-}
+import { sql } from "./sql-mysql";
+export { sql };
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -140,24 +98,89 @@ const SCHEMA_STATEMENTS = [
      synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS helpdesk_tickets_user_idx ON helpdesk_tickets (user_id, created_at DESC)`,
+  // Get Help: the employee's star rating once ServiceDesk resolves a ticket
+  `ALTER TABLE helpdesk_tickets ADD COLUMN IF NOT EXISTS rating INTEGER`,
+  // Policy Center: Draft until HR, Leadership, a Director, an Admin or the Super admin publishes it
+  `CREATE TABLE IF NOT EXISTS policy_status (
+     slug VARCHAR(80) PRIMARY KEY,
+     status VARCHAR(20) NOT NULL,
+     decided_by_name VARCHAR(120) NOT NULL,
+     decided_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  // set when an admin emails a temporary password; the person must choose their own at next sign-in
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE helpdesk_tickets ADD COLUMN IF NOT EXISTS rating_comment TEXT`,
+  `ALTER TABLE helpdesk_tickets ADD COLUMN IF NOT EXISTS rated_at TIMESTAMPTZ`,
   // App access: carry each old role's choice to the levels that replaced it.
   `INSERT INTO app_permissions (app_id, role, allowed)
    SELECT p.app_id, m.level, p.allowed FROM app_permissions p
-   JOIN (VALUES ('admin','super_admin'),('collaborator','dept_head'),('collaborator','sr_manager'),
-                ('collaborator','ops_manager'),('collaborator','asst_manager'),('collaborator','team_leader'),
-                ('employee','specialist'),('employee','sr_associate'),('employee','associate'),('employee','trainee'))
-     AS m(old, level) ON m.old = p.role
+   JOIN (SELECT 'admin' AS old, 'super_admin' AS level UNION ALL SELECT 'collaborator', 'dept_head' UNION ALL SELECT 'collaborator', 'sr_manager' UNION ALL SELECT 'collaborator', 'ops_manager' UNION ALL SELECT 'collaborator', 'asst_manager' UNION ALL SELECT 'collaborator', 'team_leader' UNION ALL SELECT 'employee', 'specialist' UNION ALL SELECT 'employee', 'sr_associate' UNION ALL SELECT 'employee', 'associate' UNION ALL SELECT 'employee', 'trainee') m ON m.old = p.role
    ON CONFLICT (app_id, role) DO NOTHING`,
   `DELETE FROM app_permissions WHERE role IN ('collaborator', 'employee')`,
   // The app's own logo (https URL); empty = show the app's initial.
   `ALTER TABLE apps ADD COLUMN IF NOT EXISTS logo TEXT NOT NULL DEFAULT ''`,
   // DEJOIY IT moved to serve-me-now.dejoiy.com (only rewrites the old seeded link).
   `UPDATE apps SET href = 'https://serve-me-now.dejoiy.com' WHERE id = 'dejoiy-it' AND href = 'https://it.dejoiy.com'`,
+  // DEJOIY IT tile became serve-me-now with one-click sign-in
+  `UPDATE apps SET name = 'serve-me-now', blurb = 'IT, Admin, HR & Finance requests in one place', color = '#121212',
+     href = '/api/sso/orbitdesk?to=serve-me-now', logo = 'https://orbitdesk.dejoiy.com/serve-me-now-mark.svg'
+   WHERE id = 'dejoiy-it' AND href = 'https://serve-me-now.dejoiy.com'`,
+  // Shared org structure for every app on the BPO database (no mg_ prefix on purpose).
+  `CREATE TABLE IF NOT EXISTS org_departments (
+     id VARCHAR(64) PRIMARY KEY,
+     name VARCHAR(120) NOT NULL,
+     dye VARCHAR(16) NOT NULL DEFAULT '',
+     sort_order INT NOT NULL DEFAULT 0,
+     active BOOLEAN NOT NULL DEFAULT TRUE
+   )`,
+  `CREATE TABLE IF NOT EXISTS org_designations (
+     id SERIAL PRIMARY KEY,
+     department VARCHAR(64) NOT NULL,
+     title VARCHAR(120) NOT NULL,
+     level VARCHAR(32) NOT NULL,
+     sort_order INT NOT NULL DEFAULT 0,
+     active BOOLEAN NOT NULL DEFAULT TRUE,
+     UNIQUE (department, title)
+   )`,
+  // Per-person app access set in the access sheet; overrides the level/department rule. Shared by every BPO app.
+  `CREATE TABLE IF NOT EXISTS org_app_access (
+     user_id VARCHAR(64) NOT NULL,
+     app_id VARCHAR(64) NOT NULL,
+     allowed BOOLEAN NOT NULL,
+     updated_by VARCHAR(64) NOT NULL DEFAULT '',
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (user_id, app_id)
+   )`,
+  // Password reset links (only the hash is kept; single use, 30 minutes).
+  `CREATE TABLE IF NOT EXISTS org_password_resets (
+     token_hash VARCHAR(64) PRIMARY KEY,
+     user_id VARCHAR(64) NOT NULL,
+     expires_at TIMESTAMPTZ NOT NULL,
+     used_at TIMESTAMPTZ NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  // Signing in again is required everywhere after a password change.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at BIGINT NOT NULL DEFAULT 0`,
+  // Director / CEO level sees every app an Admin sees.
+  `INSERT INTO app_permissions (app_id, role, allowed)
+   SELECT app_id, 'director', allowed FROM app_permissions WHERE role = 'admin'
+   ON CONFLICT (app_id, role) DO NOTHING`,
 ];
 
 
 /** The real DEJOIY apps (Chronix, OrbitDesk from 2026-10-05; DMail, Shine, DEJOIY IT added 2026-10-22). */
 const SEED_APPS = [
+  {
+    id: "document-center",
+    name: "Document Center",
+    blurb: "Letters, certificates, payslips and invoices on DEJOIY letterhead",
+    category: "Work",
+    href: "https://document-center.dejoiy.com/docs/",
+    icon: "book",
+    color: "#FFD23F",
+    sort_order: 9,
+    logo: "",
+  },
   {
     id: "chronix",
     name: "Chronix",
@@ -174,7 +197,7 @@ const SEED_APPS = [
     name: "OrbitDesk",
     blurb: "Support tickets & help desk",
     category: "Support",
-    href: "https://orbitdesk.dejoiy.com",
+    href: "/api/sso/orbitdesk",
     icon: "ticket",
     color: "#7C3AED",
     sort_order: 2,
@@ -187,7 +210,7 @@ const SEED_APPS = [
     category: "Work",
     href: "https://mail.dejoiy.com",
     icon: "mail",
-    color: "#E91E63",
+    color: "#FF5FA2",
     sort_order: 3,
     logo: "https://mail.dejoiy.com/assets/icons/apple-touch-icon.png",
   },
@@ -198,20 +221,20 @@ const SEED_APPS = [
     category: "Comms",
     href: "https://app.shine.dejoiy.com",
     icon: "video",
-    color: "#B45309",
+    color: "#D61F69",
     sort_order: 4,
     logo: "https://app.shine.dejoiy.com/logo.svg",
   },
   {
     id: "dejoiy-it",
-    name: "DEJOIY IT",
-    blurb: "Order equipment, get access, report IT issues",
+    name: "serve-me-now",
+    blurb: "IT, Admin, HR & Finance requests in one place",
     category: "Support",
-    href: "https://serve-me-now.dejoiy.com",
+    href: "/api/sso/orbitdesk?to=serve-me-now",
     icon: "wrench",
-    color: "#C2185B",
+    color: "#121212",
     sort_order: 5,
-    logo: "https://orbitdesk.dejoiy.com/dejoiy-official-logo.png",
+    logo: "https://orbitdesk.dejoiy.com/serve-me-now-mark.svg",
   },
   {
     id: "uplift",
@@ -220,7 +243,7 @@ const SEED_APPS = [
     category: "Work",
     href: "/api/sso/uplift",
     icon: "award",
-    color: "#E91E63",
+    color: "#FF5FA2",
     sort_order: 6,
     logo: "https://uplift.dejoiy.com/icon.svg",
   },
@@ -231,7 +254,7 @@ const SEED_APPS = [
     category: "Work",
     href: "/api/sso/tempo",
     icon: "clock",
-    color: "#1967C2",
+    color: "#D61F69",
     sort_order: 7,
     logo: "https://tempo.dejoiy.com/icon.svg",
   },
@@ -247,6 +270,8 @@ export function ensureSchema(): Promise<void> {
       for (const stmt of SCHEMA_STATEMENTS) {
         await db.query(stmt);
       }
+      // Document Center starts limited to HR, Finance and Leadership; after that the admin's department rule stands.
+      const docsNew = ((await db`SELECT id FROM apps WHERE id = 'document-center'`) as unknown[]).length === 0;
       // Seed the two real apps (never overwrite an admin's edits).
       for (const a of SEED_APPS) {
         await db`
@@ -262,6 +287,29 @@ export function ensureSchema(): Promise<void> {
             ON CONFLICT (app_id, role) DO NOTHING`;
         }
       }
+      // Document Center is the live app at document-center.dejoiy.com, not a copy inside magistick
+      await db`UPDATE apps SET href = 'https://document-center.dejoiy.com/docs/' WHERE id = 'document-center' AND href = '/documents'`;
+      if (docsNew) {
+        for (const d of ["hr", "payroll", "leadership"]) {
+          await db`INSERT INTO app_departments (app_id, department) VALUES ('document-center', ${d}) ON CONFLICT (app_id, department) DO NOTHING`;
+        }
+      }
+      // Shared departments follow the code list; designations are seeded once, then edited in admin.
+      for (let i = 0; i < DEPARTMENTS.length; i++) {
+        const d = DEPARTMENTS[i];
+        await db`
+          INSERT INTO org_departments (id, name, dye, sort_order, active) VALUES (${d.id}, ${d.label}, ${d.dye}, ${i}, TRUE)
+          ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, dye = EXCLUDED.dye, sort_order = EXCLUDED.sort_order`;
+        const titles = DEFAULT_DESIGNATIONS[d.id];
+        for (let j = 0; j < titles.length; j++) {
+          const [title, level] = titles[j];
+          await db`
+            INSERT INTO org_designations (department, title, level, sort_order) VALUES (${d.id}, ${title}, ${level}, ${j})
+            ON CONFLICT (department, title) DO NOTHING`;
+        }
+      }
+      // OrbitDesk tile: one-click sign-in instead of a bare link (only if an admin hasn't changed it).
+      await db`UPDATE apps SET href = '/api/sso/orbitdesk' WHERE id = 'orbitdesk' AND href IN ('https://orbitdesk.dejoiy.com', 'https://orbitdesk.dejoiy.com/')`;
       // Exactly one owner: the ADMIN_EMAIL account (or the oldest admin) is Super Admin.
       const owner = process.env.ADMIN_EMAIL?.trim().toLowerCase() ?? "";
       await db`UPDATE users SET role = 'super_admin' WHERE role = 'admin' AND lower(email) = ${owner}`;
@@ -279,6 +327,24 @@ export function ensureSchema(): Promise<void> {
             ON CONFLICT (slug) DO NOTHING`;
         }
       }
+      // Guide posts (added by slug, so they also reach a feed that's already seeded)
+      const guidePosts = [
+        { slug: "serve-me-now-or-orbitdesk", title: "serve-me-now or OrbitDesk? Where to raise what", excerpt: "One simple rule, a side-by-side table and a list of what goes where, with who handles it.", category: "Support", image: "/guides/office-floor.jpg", body: ["Two tools, one simple rule. If it's something you or your team need to do your job, like a laptop, an ID card, a cab, a letter from HR or a salary question, use serve-me-now. If it's work for a customer, a client or a DEJOIY process, like a verification request from our websites or a document request, it goes to OrbitDesk.", "serve-me-now is the self-service desk for every DEJOIY person. Pick from 89 ready-made requests across IT, Admin, Facilities, HR, Finance, Workforce and Learning, add them to the cart and send them together, for yourself, your team or someone else. Every reply reaches you by email from ServiceDesk and shows in My requests.", "OrbitDesk is where our operations run. Department queues pick up tickets, reply, meet their deadlines and close them, with automation and live reports for managers.", "Still in magistick? Get Help works too: tickets you raise there go to the same teams, and you can follow them in Get Help or in serve-me-now.", "The full guide below has a side-by-side table and a list of what to raise where, with who handles it.", "[Read the guide: serve-me-now or OrbitDesk?](/guides/which-desk)", "[serve-me-now article: what it's for and what to raise where](https://serve-me-now.dejoiy.com/it/knowledge/32)", "[OrbitDesk article: what it's for and what to raise where](https://orbitdesk.dejoiy.com/knowledge/33)"] },
+        { slug: "meet-serve-me-now", title: "Meet serve-me-now: ask for anything you need at work", excerpt: "A shop-style catalog for IT, Admin, HR, Finance and more. Add to cart, send, and follow every reply.", category: "Announcements", image: "/guides/two-at-laptop.jpg", body: ["serve-me-now is live. It's the one place to ask IT, Admin, Facilities, HR, Finance, Workforce and Training for what you need at work, and to follow every reply until it's done.", "Browse the catalog like a shop: new or lost ID card, laptop, cab, salary slip, experience letter, shift swap, reimbursement and more. Add what you need to the cart and send it in one go. Choose who it's for: you, your team, or someone else, like a new joiner who isn't in the directory yet.", "Something broken? Use Report an issue. Stuck on something small? The knowledge base has quick fixes for slow laptops, VPN, headsets, lost ID cards, payslips and more.", "You sign in with your magistick account. The serve-me-now tile on your home page opens it with one click.", "[Open serve-me-now](/api/sso/orbitdesk?to=serve-me-now)", "[What to raise where: read the serve-me-now article](https://serve-me-now.dejoiy.com/it/knowledge/32)"] },
+      ];
+      for (const g of guidePosts) {
+        await db`
+          INSERT INTO posts (id, slug, title, excerpt, category, author, date, body, image)
+          VALUES (${randomUUID()}, ${g.slug}, ${g.title}, ${g.excerpt}, ${g.category}, ${"DEJOIY Service Desk"}, ${"2026-12-10"}, ${JSON.stringify(g.body)}, ${g.image})
+          ON CONFLICT (slug) DO NOTHING`;
+      }
+      // the old Get Help post described a separate IT tool; rewrite it only if nobody has edited it since
+      await db`
+        UPDATE posts SET body = ${JSON.stringify(["Get Help is the quickest way to raise a ticket without leaving magistick: HR, payroll, workforce management, transport, facilities, and anything about magistick itself. Pick a category, describe what you need, and follow the ticket right here with every reply and status change.", "For anything you can order or request, like a laptop, an ID card, a cab, a letter or access to a tool, use serve-me-now. It has a full catalog for IT, Admin, Facilities, HR, Finance, Workforce and Learning, a cart for several things at once, and a knowledge base. The serve-me-now card on the Get Help page signs you in with one click.", "Tickets from both places go to the same teams, and replies reach you by email with a button that brings you straight back to your ticket. If a resolved ticket's fix didn't stick, reply in the same thread rather than opening a duplicate.", "[Not sure where to raise it? Read the guide](/guides/which-desk)"])},
+          title = ${"How Get Help and serve-me-now work together"},
+          excerpt = ${"Quick tickets in Get Help, everything you can order in serve-me-now. Same teams, same replies."},
+          updated_at = now()
+        WHERE slug = 'how-get-help-works' AND body LIKE '%Submit IT Ticket button%'`;
     })().catch((err) => {
       ready = null; // let the next call retry
       throw err;

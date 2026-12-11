@@ -15,8 +15,8 @@ body {
   @apply bg-ground font-sans text-ink antialiased;
   /* Night-sky wash at the top of every page, fading into the indigo-tinted ground. */
   background-image:
-    radial-gradient(1200px 420px at 15% -120px, rgba(233, 30, 99, 0.13), transparent 70%),
-    radial-gradient(900px 380px at 90% -80px, rgba(233, 30, 99, 0.06), transparent 70%);
+    radial-gradient(1200px 420px at 15% -120px, rgba(255, 95, 162, 0.13), transparent 70%),
+    radial-gradient(900px 380px at 90% -80px, rgba(255, 95, 162, 0.06), transparent 70%);
   background-repeat: no-repeat;
 }
 
@@ -28,23 +28,23 @@ h2 {
 }
 
 ::selection {
-  background: #fff4cc; /* Glowstick yellow tint */
-  color: #262626;
+  background: #F2FFC7; /* Glowstick yellow tint */
+  color: #0B1230;
 }
 
 input,
 textarea {
-  caret-color: #b45309;
+  caret-color: #D61F69;
 }
 
 :focus-visible {
-  outline: 2px solid #b45309;
+  outline: 2px solid #D61F69;
   outline-offset: 2px;
   border-radius: 6px;
 }
 .on-nil :focus-visible,
 .on-nil:focus-visible {
-  outline-color: #e91e63;
+  outline-color: #FF5FA2;
 }
 
 a {
@@ -58,24 +58,24 @@ a {
 /* Thin indigo scrollbars for rails and tables */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: #d4d4d8 transparent;
+  scrollbar-color: #D2D4C6 transparent;
 }
 .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 999px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #D2D4C6; border-radius: 999px; }
 .scroll-thin::-webkit-scrollbar-track { background: transparent; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* The page scrollbar itself glows like the stick. */
 html {
-  scrollbar-color: #e91e63 #ebeced;
+  scrollbar-color: #FF5FA2 #EEEFE6;
 }
 html::-webkit-scrollbar { width: 10px; }
-html::-webkit-scrollbar-track { background: #ebeced; }
+html::-webkit-scrollbar-track { background: #EEEFE6; }
 html::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #f06292, #e91e63);
+  background: linear-gradient(180deg, #D4FF3A, #FF5FA2);
   border-radius: 999px;
-  border: 2px solid #ebeced;
+  border: 2px solid #EEEFE6;
 }
 
 /* Skeleton loading */
@@ -84,7 +84,7 @@ html::-webkit-scrollbar-thumb {
   100% { background-position: 400px 0; }
 }
 .skeleton {
-  background: linear-gradient(90deg, #ebeced 25%, #f5f6f7 50%, #ebeced 75%);
+  background: linear-gradient(90deg, #EEEFE6 25%, #F7F7F1 50%, #EEEFE6 75%);
   background-size: 800px 100%;
   animation: shimmer 1.4s linear infinite;
   border-radius: 8px;
@@ -116,12 +116,12 @@ html::-webkit-scrollbar-thumb {
   right: 50%;
   width: 50%;
   height: 26px;
-  border-top: 2px solid #d4d4d8;
+  border-top: 2px solid #D2D4C6;
 }
 .org-tree li::after {
   right: auto;
   left: 50%;
-  border-left: 2px solid #d4d4d8;
+  border-left: 2px solid #D2D4C6;
 }
 .org-tree li:only-child::before,
 .org-tree li:only-child::after { display: none; }
@@ -129,7 +129,7 @@ html::-webkit-scrollbar-thumb {
 .org-tree li:first-child::before,
 .org-tree li:last-child::after { border: 0 none; }
 .org-tree li:last-child::before {
-  border-right: 2px solid #d4d4d8;
+  border-right: 2px solid #D2D4C6;
   border-radius: 0 10px 0 0;
 }
 .org-tree li:first-child::after { border-radius: 10px 0 0 0; }
@@ -139,7 +139,7 @@ html::-webkit-scrollbar-thumb {
   top: 0;
   left: 50%;
   height: 26px;
-  border-left: 2px solid #d4d4d8;
+  border-left: 2px solid #D2D4C6;
 }
 .org-tree > ul > li { padding-top: 0; }
 .org-tree > ul > li::before,
@@ -149,8 +149,8 @@ html::-webkit-scrollbar-thumb {
 
 /* Glowstick scroll bar (components/Magic.tsx). */
 .glowstick {
-  background: linear-gradient(90deg, #ad1457, #e91e63 35%, #f06292 75%, #fce4ec);
-  box-shadow: 0 0 10px rgba(233, 30, 99, 0.75), 0 0 24px rgba(233, 30, 99, 0.45);
+  background: linear-gradient(90deg, #B0124F, #FF5FA2 35%, #D4FF3A 75%, #FFE3F0);
+  box-shadow: 0 0 10px rgba(255, 95, 162, 0.75), 0 0 24px rgba(255, 95, 162, 0.45);
   border-radius: 0 3px 3px 0;
 }
 
@@ -178,12 +178,12 @@ html::-webkit-scrollbar-thumb {
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.3s;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(240, 98, 146, 0.28), transparent 65%);
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(212, 255, 58, 0.28), transparent 65%);
 }
 .glow-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(233, 30, 99, 0.55);
-  box-shadow: 0 0 0 1px rgba(233, 30, 99, 0.18), 0 14px 32px -14px rgba(194, 24, 91, 0.45);
+  border-color: rgba(255, 95, 162, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 95, 162, 0.18), 0 14px 32px -14px rgba(176, 18, 79, 0.45);
 }
 .glow-card:hover::before { opacity: 1; }
 /* Lists keep still and only glow; the rows inside show their own hover. */
@@ -204,10 +204,10 @@ html::-webkit-scrollbar-thumb {
   inset: 0;
   z-index: -1;
   transform: translateX(-120%) skewX(-20deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 233, 160, 0.45), transparent);
+  background: linear-gradient(90deg, transparent, rgba(242, 255, 199, 0.45), transparent);
   transition: transform 0.7s var(--ease-out);
 }
-.btn-magic:hover { box-shadow: 0 0 0 1px rgba(240, 98, 146, 0.5), 0 8px 24px -8px rgba(233, 30, 99, 0.7); }
+.btn-magic:hover { box-shadow: 0 0 0 1px rgba(212, 255, 58, 0.5), 0 8px 24px -8px rgba(255, 95, 162, 0.7); }
 .btn-magic:hover::after { transform: translateX(120%) skewX(-20deg); }
 .btn-magic:active { transform: scale(0.97); }
 
@@ -222,9 +222,9 @@ html::-webkit-scrollbar-thumb {
   width: 12px;
   height: 12px;
   pointer-events: none;
-  background: radial-gradient(circle, #fff0f6 0%, #f06292 45%, #e91e63 100%);
+  background: radial-gradient(circle, #FFE3F0 0%, #D4FF3A 45%, #FF5FA2 100%);
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-  filter: drop-shadow(0 0 4px rgba(233, 30, 99, 0.9));
+  filter: drop-shadow(0 0 4px rgba(255, 95, 162, 0.9));
   animation: sparkle 0.9s var(--ease-out) forwards;
 }
 
@@ -242,10 +242,10 @@ html::-webkit-scrollbar-thumb {
   background-image:
     radial-gradient(1px 1px at 12% 30%, #fff, transparent),
     radial-gradient(1px 1px at 28% 72%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 44% 18%, #ffe9a0, transparent),
+    radial-gradient(1.5px 1.5px at 44% 18%, #F2FFC7, transparent),
     radial-gradient(1px 1px at 61% 58%, #fff, transparent),
     radial-gradient(1.5px 1.5px at 77% 26%, #fff, transparent),
-    radial-gradient(1px 1px at 89% 70%, #ffe9a0, transparent),
+    radial-gradient(1px 1px at 89% 70%, #F2FFC7, transparent),
     radial-gradient(1px 1px at 6% 82%, #fff, transparent),
     radial-gradient(1px 1px at 53% 88%, #fff, transparent);
   background-size: 360px 120px;
@@ -272,8 +272,8 @@ html::-webkit-scrollbar-thumb {
 
 /* The logo star breathes and spins a little on hover. */
 @keyframes glint {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 98, 146, 0); }
-  50% { box-shadow: 0 0 14px 2px rgba(240, 98, 146, 0.55); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 255, 58, 0); }
+  50% { box-shadow: 0 0 14px 2px rgba(212, 255, 58, 0.55); }
 }
 .logo-glint { animation: glint 3.2s ease-in-out infinite; }
 .logo-glint svg { transition: transform 0.6s var(--ease-out); }
@@ -290,4 +290,22 @@ a:hover .logo-glint svg { transform: rotate(90deg) scale(1.1); }
   .glow-card:hover,
   .btn-magic:active { transform: none; }
   .btn-magic::after { display: none; }
+}
+
+/* Sign-in stage: grain, floating stickers, department ticker. */
+.login-stage::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes sticker-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+.sticker { animation: sticker-float 4.5s ease-in-out infinite; transition: scale 0.2s var(--ease-out); }
+.sticker:hover { scale: 1.08; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { animation: marquee 38s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sticker, .marquee { animation: none; }
 }

@@ -58,7 +58,10 @@ export async function PATCH(req: NextRequest, ctx: { params: { id: string } }) {
 export async function DELETE(_req: NextRequest, ctx: { params: { id: string } }) {
   const g = await guard();
   if ("error" in g) return g.error;
-  const gone = (await sql()`DELETE FROM apps WHERE id = ${ctx.params.id} RETURNING name`) as { name: string }[];
+  const gone = (await sql()`SELECT name FROM apps WHERE id = ${ctx.params.id}`) as { name: string }[];
+  await sql()`DELETE FROM apps WHERE id = ${ctx.params.id}`;
+  await sql()`DELETE FROM app_permissions WHERE app_id = ${ctx.params.id}`;
+  await sql()`DELETE FROM app_departments WHERE app_id = ${ctx.params.id}`;
   if (gone.length) await logAudit(g.me, "app.delete", gone[0].name);
   return NextResponse.json({ ok: true });
 }

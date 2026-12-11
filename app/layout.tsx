@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fraunces, Outfit } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import Header from "@/components/Header";
 import HelpFab from "@/components/HelpFab";
 import Magic from "@/components/Magic";
 import Providers from "@/components/Providers";
 import "./globals.css";
 
-const sans = Outfit({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const display = Fraunces({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const sans = DM_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
   title: "magistick — DEJOIY",

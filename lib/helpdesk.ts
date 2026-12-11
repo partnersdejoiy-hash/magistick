@@ -6,7 +6,9 @@
  * Internal Committee directly (see the POSH policy).
  */
 
-export type Subcategory = { name: string; hint: string; priority?: "low" | "medium" | "high" | "urgent" };
+/** A required choice shown for one topic; the answer goes at the top of the ticket. */
+export type Field = { id: string; label: string; options: string[] };
+export type Subcategory = { name: string; hint: string; priority?: "low" | "medium" | "high" | "urgent"; fields?: Field[] };
 export type Category = {
   id: string;
   name: string;
@@ -23,10 +25,24 @@ export const CATEGORIES: Category[] = [
     name: "HR",
     blurb: "Letters, records, policies, joining and exit",
     icon: "people",
-    color: "#E91E63",
+    color: "#FF5FA2",
     orbitDepartments: ["HR", "Human Resources", "People"],
     subcategories: [
-      { name: "Employment or experience letter", hint: "Which letter, addressed to whom, and by when you need it." },
+      {
+        name: "Employment confirmation letter",
+        hint: "Anything the letter must say, the organisation's name if it is addressed to one, and by when you need it.",
+        fields: [
+          {
+            id: "purpose",
+            label: "Purpose",
+            options: ["Bank loan or credit card", "Visa or travel", "Rental or housing", "Background check by a new employer", "Higher studies", "Government or legal use", "Personal record", "Other (explained below)"],
+          },
+          { id: "compensation", label: "Compensation details", options: ["Don't show compensation", "Show annual CTC", "Show monthly salary breakup"] },
+          { id: "addressed", label: "Addressed to", options: ["To whom it may concern", "A specific organisation (named below)"] },
+          { id: "copy", label: "Copy needed", options: ["Soft copy (signed PDF)", "Hard copy on letterhead", "Both"] },
+        ],
+      },
+      { name: "Experience or relieving letter", hint: "Which letter, addressed to whom, and by when you need it." },
       { name: "Update my personal details", hint: "What changed (address, phone, emergency contact, name) and the new details." },
       { name: "Policy question", hint: "Which policy and what you'd like to know." },
       { name: "Joining documents", hint: "Which document is pending or needs correcting." },
@@ -85,7 +101,7 @@ export const CATEGORIES: Category[] = [
     blurb: "Cabs, pick-up and drop, night safety",
     icon: "gauge",
     color: "#EF4444",
-    orbitDepartments: ["Transport", "Admin & Facilities", "Facilities", "Admin"],
+    orbitDepartments: ["Transport", "Administration & Facilities", "Admin & Facilities", "Facilities", "Admin"],
     subcategories: [
       { name: "Cab late or did not come", hint: "Date, shift, route or cab number, and what happened.", priority: "high" },
       { name: "Change pick-up or drop address", hint: "New address with a landmark, and from which date." },
@@ -99,7 +115,7 @@ export const CATEGORIES: Category[] = [
     blurb: "Desk, ID card, cafeteria, upkeep",
     icon: "globe",
     color: "#84CC16",
-    orbitDepartments: ["Admin & Facilities", "Facilities", "Admin"],
+    orbitDepartments: ["Administration & Facilities", "Admin & Facilities", "Facilities", "Admin"],
     subcategories: [
       { name: "ID or access card", hint: "Lost, damaged or not working? Tell us which." },
       { name: "Seat or desk", hint: "Floor and desk number, and what's needed." },
@@ -115,7 +131,7 @@ export const CATEGORIES: Category[] = [
     blurb: "Training, certification and QA scores",
     icon: "book",
     color: "#A855F7",
-    orbitDepartments: ["Training", "Quality", "L&D"],
+    orbitDepartments: ["Training & Development", "Training", "Quality", "L&D"],
     subcategories: [
       { name: "Training schedule", hint: "Which training and the question." },
       { name: "Certification or assessment", hint: "Assessment name, date and your query." },
@@ -154,7 +170,7 @@ export const CATEGORIES: Category[] = [
     name: "magistick portal",
     blurb: "Access, bugs and ideas for this portal",
     icon: "award",
-    color: "#EC407A",
+    color: "#FF5FA2",
     orbitDepartments: ["magistick", "Portal", "IT"],
     subcategories: [
       { name: "Can't open an app", hint: "Which app, and what you see." },
@@ -179,7 +195,7 @@ export const STATUS_COLOR: Record<string, string> = {
   open: "#3B82F6",
   assigned: "#6366F1",
   in_progress: "#F59E0B",
-  waiting: "#E91E63",
+  waiting: "#FF5FA2",
   resolved: "#16A34A",
   closed: "#71717A",
 };

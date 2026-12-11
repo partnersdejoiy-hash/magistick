@@ -33,8 +33,15 @@ export async function middleware(req: NextRequest) {
     pathname === "/favicon.ico" ||
     pathname === "/login" ||
     pathname === "/api/auth/login" ||
+    pathname === "/admin-reset" ||
+    pathname === "/forgot" ||
+    pathname === "/reset" ||
+    pathname === "/api/auth/forgot" ||
+    pathname === "/api/auth/reset" ||
+    pathname === "/api/auth/admin-reset" ||
     pathname === "/api/sso/uplift" ||
-    pathname === "/api/sso/tempo" || // handles signed-out itself: back to /login, then into Uplift
+    pathname === "/api/sso/tempo" ||
+    pathname === "/api/sso/orbitdesk" || // handles signed-out itself: back to /login, then into Uplift
     /\.[a-z0-9]+$/i.test(pathname)
   ) {
     return NextResponse.next();
@@ -46,7 +53,8 @@ export async function middleware(req: NextRequest) {
     }
     const url = req.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.search = ""; // keep the original query (e.g. ?ticket=) inside next, not on /login
+    url.searchParams.set("next", pathname + req.nextUrl.search);
     return NextResponse.redirect(url);
   }
 

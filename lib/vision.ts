@@ -52,7 +52,7 @@ export const LETTERS: LetterValue[] = [
     meaning: "Behind every ticket is a real person having a bad day. We serve them the way we'd want our own family served.",
     looksLike: ["Listen fully before you solve", "Own the issue until it's closed", "Patience, even when it isn't returned"],
     photo: "support",
-    color: "#E91E63",
+    color: "#FF5FA2",
   },
   {
     letter: "E",

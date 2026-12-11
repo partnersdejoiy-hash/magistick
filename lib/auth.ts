@@ -22,12 +22,13 @@ export type SessionUser = {
   email: string;
   name: string;
   role: LevelId;
+  iat?: number; // seconds; sessions older than the last password change are refused
 };
 
 export const SESSION_COOKIE = "magistick_session";
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 days
 
-function getSecret(): Uint8Array {
+export function getSecret(): Uint8Array {
   const s = process.env.AUTH_SECRET;
   if (!s || s.length < 16) {
     throw new Error("AUTH_SECRET is not set (min 16 chars) — add it in Vercel env vars.");
@@ -51,7 +52,7 @@ export async function readSession(token: string): Promise<SessionUser | null> {
       return null;
     }
     if (!isLevel(p.role)) return null;
-    return { id: p.id, email: p.email, name: p.name, role: p.role };
+    return { id: p.id, email: p.email, name: p.name, role: p.role, iat: typeof p.iat === "number" ? p.iat : 0 };
   } catch {
     return null;
   }
@@ -102,6 +103,8 @@ export type Me = {
   /** Epoch ms of the current profile photo; 0 = none. */
   photo_at: number;
   perms: PermId[];
+  /** signed in with a temporary password: only /change-password works until they set their own */
+  mustChange: boolean;
 };
 
 export async function loadMatrix(): Promise<Matrix> {
@@ -118,10 +121,11 @@ export async function getMe(): Promise<Me | null> {
   if (!s) return null;
   await ensureSchema();
   const rows = (await sql()`
-    SELECT id, email, name, role, department, title, manager_id, location, status, photo_at
+    SELECT id, email, name, role, department, title, manager_id, location, status, photo_at, password_changed_at, must_change_password
     FROM users WHERE id = ${s.id} LIMIT 1`) as Record<string, string | null>[];
   const r = rows[0];
   if (!r || r.status !== "active" || !isLevel(r.role)) return null;
+  if (Number(r.password_changed_at ?? 0) > (s.iat ?? 0)) return null; // password changed since this sign-in
   const level = r.role;
   return {
     id: String(r.id),
@@ -134,6 +138,7 @@ export async function getMe(): Promise<Me | null> {
     location: String(r.location ?? ""),
     photo_at: Number(r.photo_at ?? 0),
     perms: (await loadMatrix())[level],
+    mustChange: Number(r.must_change_password ?? 0) === 1,
   };
 }
 
@@ -154,6 +159,9 @@ export async function requireMe(anyOf: PermId[] = []): Promise<{ me: Me } | { er
     };
   }
   if (!me) return { error: NextResponse.json({ error: "Sign in required." }, { status: 401 }) };
+  if (anyOf.length && me.mustChange) {
+    return { error: NextResponse.json({ error: "Set a new password first." }, { status: 403 }) };
+  }
   if (anyOf.length && !anyOf.some((p) => me!.perms.includes(p))) {
     return { error: NextResponse.json({ error: "Your level doesn't allow this." }, { status: 403 }) };
   }

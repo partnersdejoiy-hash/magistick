@@ -25,6 +25,7 @@ export function defaultPhotoFor(category: string): PhotoKey {
 /** Public URL for a post's banner; `image` may be the raw value or the marker "data". */
 export function postImageUrl(id: string, image: string, category: string, w = 1400): string {
   if (image.startsWith("lib:") && image.slice(4) in PHOTOS) return photoUrl(image.slice(4) as PhotoKey, w);
+  if (/^\/guides\/[\w-]+\.jpg$/.test(image)) return image; // photos shipped with magistick (guide posts)
   if (image.startsWith("data") ) return `/api/posts/${encodeURIComponent(id)}/image`;
   return photoUrl(defaultPhotoFor(category), w);
 }

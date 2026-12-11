@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PHOTOS, photoUrl, type PhotoKey } from "@/lib/photos";
 import { POLICIES, type Policy } from "@/lib/policies";
+import { usePolicyStatus } from "@/lib/usePolicyStatus";
 import { IconArrowRight, IconSearch } from "./icons";
 
 const GROUPS = ["All", "People", "Workplace", "Security"] as const;
 
-function PolicyCard({ p }: { p: Policy }) {
+function PolicyCard({ p, status }: { p: Policy; status: string }) {
   return (
     <Link href={`/policies/${p.slug}`} className="glow-card group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-panel">
       <div className="relative aspect-[16/10] overflow-hidden">
@@ -21,7 +22,7 @@ function PolicyCard({ p }: { p: Policy }) {
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
         />
         <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, transparent 35%, ${p.accent}E6)` }} />
-        <span className="absolute left-3 top-3 rounded-md bg-gold px-2 py-0.5 text-[11.5px] font-bold text-nil">{p.status}</span>
+        <span className={`absolute left-3 top-3 rounded-md px-2 py-0.5 text-[11.5px] font-bold ${status === "Published" ? "bg-ok text-white" : "bg-gold text-nil"}`}>{status}</span>
         <span className="absolute right-3 top-3 rounded-md bg-black/40 px-2 py-0.5 text-[11.5px] font-medium text-white backdrop-blur-sm">
           {p.slides.length} slides
         </span>
@@ -45,6 +46,22 @@ function PolicyCard({ p }: { p: Policy }) {
 export default function PolicyCenter() {
   const [q, setQ] = useState("");
   const [group, setGroup] = useState<(typeof GROUPS)[number]>("All");
+  const { ready, statusOf, canApprove, decide } = usePolicyStatus();
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const approve = async (p: Policy) => {
+    if (!window.confirm(`Publish "${p.title}" for everyone? It stops showing as a draft.`)) return;
+    setBusy(p.slug);
+    setErr("");
+    try {
+      await decide(p.slug, "Published");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't publish.");
+    } finally {
+      setBusy("");
+    }
+  };
+  const drafts = POLICIES.filter((p) => statusOf(p.slug, p.status) === "Draft").length;
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return POLICIES.filter(
@@ -74,10 +91,13 @@ export default function PolicyCenter() {
         </div>
       </section>
 
-      <p role="note" className="rounded-2xl border border-gold/60 bg-gold-tint px-4 py-3 text-[13.5px] text-gold-ink">
-        <strong className="font-semibold">Drafts:</strong> these policies are awaiting HR and legal review. Leave days, limits and timelines are proposals until
-        each one is marked Published.
-      </p>
+      {ready && drafts > 0 && (
+        <p role="note" className="rounded-2xl border border-gold/60 bg-gold-tint px-4 py-3 text-[13.5px] text-gold-ink">
+          <strong className="font-semibold">{drafts === POLICIES.length ? "Drafts:" : `${drafts} drafts:`}</strong> policies marked Draft are awaiting HR
+          approval. Leave days, limits and timelines in them are proposals until they are Published.
+          {canApprove && " You can approve them: use Approve & publish under a card, or open the policy to read it first."}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Policy groups" className="inline-flex rounded-xl border border-line bg-panel p-1">
@@ -110,13 +130,26 @@ export default function PolicyCenter() {
           No policy matches “{q}”. Try another word, or ask HR through Get Help.
         </p>
       ) : (
+        <>
+        {err && <p role="alert" className="rounded-2xl bg-bad-tint px-4 py-3 text-[14px] font-semibold text-bad">{err}</p>}
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((p) => (
-            <li key={p.slug}>
-              <PolicyCard p={p} />
+            <li key={p.slug} className="flex flex-col gap-2">
+              <PolicyCard p={p} status={statusOf(p.slug, p.status)} />
+              {canApprove && statusOf(p.slug, p.status) === "Draft" && (
+                <button
+                  type="button"
+                  disabled={busy === p.slug}
+                  onClick={() => approve(p)}
+                  className="h-11 rounded-full bg-ink px-5 text-[14px] font-semibold text-white transition-transform hover:bg-black active:scale-[0.98] disabled:opacity-50"
+                >
+                  {busy === p.slug ? "Publishing…" : `Approve & publish`}
+                </button>
+              )}
             </li>
           ))}
         </ul>
+        </>
       )}
 
       {credits.length > 0 && (

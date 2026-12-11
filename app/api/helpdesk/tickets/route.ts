@@ -34,6 +34,7 @@ export async function POST(req: Request) {
       subject: String(b.subject ?? ""),
       description: String(b.description ?? ""),
       priority: typeof b.priority === "string" ? b.priority : undefined,
+      details: b.details && typeof b.details === "object" ? b.details : undefined,
     });
     return NextResponse.json({ ticket }, { status: 201 });
   } catch (e) {
