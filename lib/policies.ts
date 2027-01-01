@@ -17,6 +17,15 @@ export type Policy = {
   photo: PhotoKey;
 };
 
+/** Looks for policies that may still be drafts in SharePoint; they show once published there. */
+const NEWER: Policy[] = [
+  { slug: "dejoiy-dna", title: "Dejoiy DNA: Attitude, Behaviour, Conduct", kicker: "The ABC of who we are", summary: "", group: "People", accent: "#FF5FA2", photo: "celebration" },
+  { slug: "mail-and-shine", title: "Using Dejoiy Mail & Shine", kicker: "Mail it, Shine it or ticket it", summary: "", group: "Workplace", accent: "#A855F7", photo: "itUse" },
+  { slug: "customer-conversations", title: "Customer Calls & Chats", kicker: "How we made them feel", summary: "", group: "Workplace", accent: "#F97316", photo: "support" },
+  { slug: "quality-and-coaching", title: "Quality & Coaching", kicker: "Coach, don't catch", summary: "", group: "Workplace", accent: "#3B82F6", photo: "grievance" },
+  { slug: "training-and-certification", title: "Training, Nesting & Certification", kicker: "Ready before you're live", summary: "", group: "People", accent: "#10B981", photo: "teamwork" },
+];
+
 export const POLICIES: Policy[] = [
   {
     slug: "code-of-conduct",
@@ -92,4 +101,4 @@ export const POLICIES: Policy[] = [
   },
 ];
 
-export const POLICY_BY_SLUG = Object.fromEntries(POLICIES.map((p) => [p.slug, p])) as Record<string, Policy>;
+export const POLICY_BY_SLUG = Object.fromEntries([...POLICIES, ...NEWER].map((p) => [p.slug, p])) as Record<string, Policy>;
