@@ -37,12 +37,12 @@ export default function PolicyHighlights() {
             <div className="absolute inset-0 bg-gradient-to-t from-nil via-nil/60 to-nil/10" />
             <div className="stars absolute inset-0" />
             <div className="relative mt-auto p-6 sm:p-8">
-              <span className="rounded-full bg-gold px-3 py-1 text-[12px] font-bold text-nil">{POLICIES.length} policies · 2-minute decks</span>
+              <span className="rounded-full bg-gold px-3 py-1 text-[12px] font-bold text-nil">{POLICIES.length} policies · always up to date</span>
               <p className="mt-4 font-display text-[28px] font-semibold leading-[1.1] sm:text-[34px]">
                 How we work, <span className="text-gold">in plain words</span>
               </p>
               <p className="mt-2 max-w-md text-[14px] leading-relaxed text-white/80">
-                Leave, shifts, security, POSH and more, as short visual decks with the full policy underneath.
+                Leave, shifts, security, POSH and more, in plain words, with the full policy underneath.
               </p>
               <span className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13.5px] font-bold text-nil transition-colors group-hover:bg-gold">
                 Open the Policy Center <IconArrowRight size={15} />

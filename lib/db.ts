@@ -107,6 +107,13 @@ const SCHEMA_STATEMENTS = [
      decided_by_name VARCHAR(120) NOT NULL,
      decided_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  // One-minute, single-use codes for SharePoint sign-in and its policy list (lib/sharepoint.ts). Only hashes are kept.
+  `CREATE TABLE IF NOT EXISTS mg_sharepoint_codes (
+     code_hash VARCHAR(64) PRIMARY KEY,
+     kind VARCHAR(10) NOT NULL,
+     user_id VARCHAR(64) NOT NULL DEFAULT '',
+     expires_at DATETIME NOT NULL
+   )`,
   // set when an admin emails a temporary password; the person must choose their own at next sign-in
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE helpdesk_tickets ADD COLUMN IF NOT EXISTS rating_comment TEXT`,

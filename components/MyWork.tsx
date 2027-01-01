@@ -166,7 +166,7 @@ export default function MyWork() {
         <Link href="/policies" className="rounded-3xl bg-white p-5 transition-transform hover:-translate-y-0.5">
           <p className="text-[13px] font-semibold text-inksoft">Policies</p>
           <p className="mt-1 text-[17px] font-bold text-ink">Leave, shifts, conduct and more</p>
-          <p className="text-[13.5px] text-stone-600">Short decks with the full text below.</p>
+          <p className="text-[13.5px] text-stone-600">The latest version of each, from SharePoint.</p>
           <span className="mt-3 inline-block text-[13px] font-semibold underline decoration-2 underline-offset-4">Read →</span>
         </Link>
       </section>

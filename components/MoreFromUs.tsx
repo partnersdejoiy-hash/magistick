@@ -80,7 +80,7 @@ export default function MoreFromUs({ geo }: { geo: GeoView }) {
               <div className="absolute inset-0 bg-gradient-to-r from-nil via-nil/80 to-nil/30" />
               <div className="relative p-4">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-gold">Policy Center</p>
-                <p className="mt-1 font-semibold leading-snug">Leave, shifts, POSH and more, in 2-minute decks</p>
+                <p className="mt-1 font-semibold leading-snug">Leave, shifts, POSH and more, in plain words</p>
                 <span className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-gold">
                   Open <IconArrowRight size={13} />
                 </span>

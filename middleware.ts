@@ -39,6 +39,8 @@ export async function middleware(req: NextRequest) {
     pathname === "/api/auth/forgot" ||
     pathname === "/api/auth/reset" ||
     pathname === "/api/auth/admin-reset" ||
+    pathname === "/api/sso/sharepoint" ||
+    pathname === "/api/sso/sharepoint/redeem" || // SharePoint's server: needs a valid one-time code
     pathname === "/api/sso/uplift" ||
     pathname === "/api/sso/tempo" ||
     pathname === "/api/sso/orbitdesk" || // handles signed-out itself: back to /login, then into Uplift
